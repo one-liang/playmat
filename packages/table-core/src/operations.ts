@@ -1,14 +1,15 @@
-import { canSee } from './projection';
+import { seesCard } from './projection';
 import { newInstanceId, shuffled, type Rng } from './rng';
 import type {
   ApplyResult,
   Card,
-  InstanceId,
-  LogCard,
   CardRef,
   Face,
+  InstanceId,
+  LogCard,
   LogEvent,
   LogPlace,
+  Marker,
   OpErrorCode,
   Operation,
   Rotation,
@@ -31,29 +32,54 @@ function fail(code: OpErrorCode): never {
 
 const SEATS: readonly Seat[] = [0, 1];
 
-/** 看得到這張牌正面的玩家。 */
-function seers(card: Card): Seat[] {
-  return SEATS.filter((v) => canSee(card, v));
+interface Location {
+  seat: Seat;
+  zoneId: string;
+  kind: ZoneDef['kind'];
+  /** 在區域裡的位置；是附屬牌時是宿主的位置。 */
+  index: number;
+  /** 是附屬牌時，疊在哪張牌底下。 */
+  host?: InstanceId;
 }
 
 /** 牌桌操作中共用的工具，包著正在修改的草稿。 */
 class Table {
-  constructor(readonly state: TableState) {}
+  constructor(
+    readonly state: TableState,
+    readonly rng: Rng,
+  ) {}
 
   zoneDef(zoneId: string): ZoneDef {
     return this.state.profile.layout.zones.find((z) => z.id === zoneId) ?? fail('no-such-zone');
   }
 
   zone(seat: Seat, zoneId: string): ZoneState {
+    this.zoneDef(zoneId);
     return this.state.players[seat].zones[zoneId] ?? fail('no-such-zone');
+  }
+
+  pile(seat: Seat, zoneId: string): Extract<ZoneState, { kind: 'pile' }> {
+    const zone = this.zone(seat, zoneId);
+    return zone.kind === 'pile' ? zone : fail('not-a-pile');
+  }
+
+  hand(seat: Seat): Extract<ZoneState, { kind: 'hand' }> {
+    const def = this.state.profile.layout.zones.find((z) => z.kind === 'hand');
+    const zone = def && this.state.players[seat].zones[def.id];
+    return zone?.kind === 'hand' ? zone : fail('no-such-zone');
+  }
+
+  get deckZoneId(): string {
+    return this.state.profile.layout.deckZoneId;
   }
 
   card(id: InstanceId): Card {
     return this.state.cards[id] ?? fail('no-such-card');
   }
 
-  get deckZoneId(): string {
-    return this.state.profile.layout.deckZoneId;
+  /** 現在看得到這張牌正面的玩家。 */
+  seers(id: InstanceId): Seat[] {
+    return SEATS.filter((v) => seesCard(this.state, id, v));
   }
 
   /** 找出操作者指定的牌；只能指定自己的牌。 */
@@ -62,7 +88,6 @@ class Table {
       if (this.card(ref.id).owner !== actor) fail('not-yours');
       return ref.id;
     }
-    this.zoneDef(ref.zone);
     const zone = this.zone(actor, ref.zone);
     const id =
       zone.kind === 'slots'
@@ -94,31 +119,57 @@ class Table {
     return fail('no-such-card');
   }
 
+  /** 找出一張在格位區或自由區的牌（可以是附屬牌）。 */
+  onField(actor: Seat, ref: CardRef): { id: InstanceId; loc: Location } {
+    const id = this.resolve(actor, ref);
+    const loc = this.locate(id);
+    if (loc.kind !== 'slots' && loc.kind !== 'free') fail('not-on-field');
+    return { id, loc };
+  }
+
   /** 把位置寫成紀錄用的格式。 */
   logPlace(loc: Location): LogPlace<LogCard> {
     const place: LogPlace<LogCard> = { seat: loc.seat, zone: loc.zoneId };
     if (loc.kind === 'pile' || loc.kind === 'hand') place.index = loc.index;
     if (loc.kind === 'slots') place.slot = loc.index;
-    if (loc.host) place.under = this.logCard(loc.host, seers(this.card(loc.host)));
+    if (loc.host) place.under = this.logCard(loc.host, this.seers(loc.host));
     return place;
   }
 
   /** 記下一張牌，seenBy 是操作前看得到的玩家加上現在看得到的玩家。 */
   logCard(id: InstanceId, seenBefore: readonly Seat[]): LogCard {
     const card = this.card(id);
-    const seenBy = SEATS.filter((v) => seenBefore.includes(v) || canSee(card, v));
+    const now = this.seers(id);
+    const seenBy = SEATS.filter((v) => seenBefore.includes(v) || now.includes(v));
     return { id, owner: card.owner, cardId: card.cardId, name: card.name, seenBy };
   }
-}
 
-interface Location {
-  seat: Seat;
-  zoneId: string;
-  kind: ZoneDef['kind'];
-  /** 在區域裡的位置；是附屬牌時是宿主的位置。 */
-  index: number;
-  /** 是附屬牌時，疊在哪張牌底下。 */
-  host?: InstanceId;
+  /** 洗一個牌堆：打亂順序、換上新的實例識別碼、牌面回到牌堆預設，並結束對它的查看。 */
+  shufflePile(seat: Seat, zoneId: string): void {
+    const def = this.zoneDef(zoneId);
+    const zone = this.pile(seat, zoneId);
+    const old = new Set(zone.cards);
+    zone.cards = shuffled(zone.cards, this.rng).map((oldId) => {
+      const card = this.card(oldId);
+      delete this.state.cards[oldId];
+      const id = newInstanceId(this.rng, (c) => old.has(c) || c in this.state.cards);
+      this.state.cards[id] = { ...card, id, face: def.face };
+      return id;
+    });
+    if (this.state.looking[seat]?.zone === zoneId) this.state.looking[seat] = null;
+  }
+
+  /** 從牌庫最上面抽 count 張到手牌區，回傳抽到的牌和抽之前看得到它們的玩家。 */
+  drawCards(seat: Seat, count: number): { ids: InstanceId[]; before: Seat[][] } {
+    const deck = this.pile(seat, this.deckZoneId);
+    const hand = this.hand(seat);
+    if (deck.cards.length < count) fail('not-enough-cards');
+    const ids = deck.cards.splice(0, count);
+    const before = ids.map((id) => this.seers(id));
+    for (const id of ids) this.card(id).face = 'owner';
+    hand.cards.push(...ids);
+    return { ids, before };
+  }
 }
 
 interface Outcome {
@@ -130,39 +181,24 @@ function isPositiveInt(n: unknown): n is number {
   return typeof n === 'number' && Number.isInteger(n) && n > 0;
 }
 
+/** 操作後操作者有沒有看到原本看不到的牌。 */
+function actorLearned(t: Table, actor: Seat, ids: InstanceId[], before: Seat[][]): boolean {
+  return ids.some((id, i) => !before[i]!.includes(actor) && t.seers(id).includes(actor));
+}
+
 function draw(t: Table, actor: Seat, count: number): Outcome {
   if (!isPositiveInt(count)) fail('invalid');
-  const deck = t.zone(actor, t.deckZoneId);
-  const hand = t.state.profile.layout.zones.find((z) => z.kind === 'hand');
-  if (deck.kind !== 'pile' || !hand) fail('no-such-zone');
-  const handZone = t.zone(actor, hand.id);
-  if (handZone.kind !== 'hand') fail('no-such-zone');
-  if (deck.cards.length < count) fail('not-enough-cards');
-
-  const drawn = deck.cards.splice(0, count);
-  const before = drawn.map((id) => seers(t.card(id)));
-  for (const id of drawn) t.card(id).face = 'owner';
-  handZone.cards.push(...drawn);
+  const { ids, before } = t.drawCards(actor, count);
   return {
-    event: { type: 'draw', cards: drawn.map((id, i) => t.logCard(id, before[i]!)) },
+    event: { type: 'draw', cards: ids.map((id, i) => t.logCard(id, before[i]!)) },
     undoable: false,
   };
 }
 
-function shuffle(t: Table, actor: Seat, zoneId: string, rng: Rng): Outcome {
-  const def = t.zoneDef(zoneId);
-  const zone = t.zone(actor, zoneId);
-  if (zone.kind !== 'pile') fail('not-a-pile');
-
-  const old = new Set(zone.cards);
-  zone.cards = shuffled(zone.cards, rng).map((oldId) => {
-    const card = t.card(oldId);
-    delete t.state.cards[oldId];
-    const id = newInstanceId(rng, (c) => old.has(c) || c in t.state.cards);
-    t.state.cards[id] = { ...card, id, face: def.face };
-    return id;
-  });
-  return { event: { type: 'shuffle', zone: zoneId, count: zone.cards.length }, undoable: false };
+function shuffle(t: Table, actor: Seat, zoneId: string): Outcome {
+  t.shufflePile(actor, zoneId);
+  const count = t.pile(actor, zoneId).cards.length;
+  return { event: { type: 'shuffle', zone: zoneId, count }, undoable: false };
 }
 
 function flip(t: Table, actor: Seat, ref: CardRef): Outcome {
@@ -170,11 +206,11 @@ function flip(t: Table, actor: Seat, ref: CardRef): Outcome {
   const loc = t.locate(id);
   if (loc.kind === 'hand' && !loc.host) fail('hand-face-fixed');
   const card = t.card(id);
-  const before = seers(card);
+  const before = t.seers(id);
   card.face = card.face === 'both' ? 'none' : 'both';
   return {
     event: { type: 'flip', card: t.logCard(id, before), place: t.logPlace(loc), face: card.face },
-    undoable: before.includes(actor) || !canSee(card, actor),
+    undoable: !actorLearned(t, actor, [id], [before]),
   };
 }
 
@@ -194,7 +230,7 @@ function pickUp(t: Table, id: InstanceId, loc: Location): void {
   else zone.cards.splice(loc.index, 1);
 }
 
-/** 檢查目的地，回傳放進去要用的牌面狀態以外的資訊。 */
+/** 檢查目的地是否合格。 */
 function checkTarget(t: Table, actor: Seat, id: InstanceId, to: Target, face: Face | undefined) {
   const def = t.zoneDef(to.zone);
   const zone = t.zone(actor, to.zone);
@@ -236,7 +272,7 @@ function move(t: Table, actor: Seat, ref: CardRef, to: Target, faceOpt: Face | u
   const face: Face = faceOpt ?? (sameZone ? card.face : zone.kind === 'hand' ? 'owner' : def.face);
 
   const moving = [id, ...card.attached];
-  const before = moving.map((m) => seers(t.card(m)));
+  const before = moving.map((m) => t.seers(m));
   pickUp(t, id, loc);
 
   const place: LogPlace<LogCard> = { seat: actor, zone: to.zone };
@@ -275,7 +311,7 @@ function move(t: Table, actor: Seat, ref: CardRef, to: Target, faceOpt: Face | u
       to: place,
       face: card.face,
     },
-    undoable: moving.every((m, i) => before[i]!.includes(actor) || !canSee(t.card(m), actor)),
+    undoable: !actorLearned(t, actor, moving, before),
   };
 }
 
@@ -288,12 +324,7 @@ function rotate(t: Table, actor: Seat, ref: CardRef, rotation: Rotation): Outcom
   if (loc.kind !== 'slots' && loc.kind !== 'free') fail('invalid');
   t.card(id).rotation = rotation;
   return {
-    event: {
-      type: 'rotate',
-      card: t.logCard(id, seers(t.card(id))),
-      place: t.logPlace(loc),
-      rotation,
-    },
+    event: { type: 'rotate', card: t.logCard(id, []), place: t.logPlace(loc), rotation },
     undoable: true,
   };
 }
@@ -321,8 +352,8 @@ function attach(
   const loc = t.locate(id);
   const from = t.logPlace(loc);
   const moving = [id, ...card.attached];
-  const before = moving.map((m) => seers(t.card(m)));
-  const hostSeen = seers(host);
+  const before = moving.map((m) => t.seers(m));
+  const hostSeen = t.seers(hostId);
   pickUp(t, id, loc);
 
   const face = faceOpt ?? t.zoneDef(hostLoc.zoneId).face;
@@ -357,7 +388,7 @@ function attach(
       host: t.logCard(hostId, hostSeen),
       over,
     },
-    undoable: moving.every((m, i) => before[i]!.includes(actor) || !canSee(t.card(m), actor)),
+    undoable: !actorLearned(t, actor, moving, before),
   };
 }
 
@@ -374,12 +405,131 @@ function reveal(t: Table, actor: Seat, cards: InstanceId[]): Outcome {
   };
 }
 
-function run(t: Table, actor: Seat, op: Operation, rng: Rng): Outcome {
+function counter(t: Table, actor: Seat, ref: CardRef, value: number | null): Outcome {
+  const { id, loc } = t.onField(actor, ref);
+  if (value !== null && !Number.isSafeInteger(value)) fail('invalid');
+  const card = t.card(id);
+  const fromValue = card.counter;
+  card.counter = value;
+  return {
+    event: {
+      type: 'counter',
+      card: t.logCard(id, []),
+      place: t.logPlace(loc),
+      from: fromValue,
+      to: value,
+    },
+    undoable: true,
+  };
+}
+
+const MARKER_NAME_MAX = 20;
+
+function addMarker(t: Table, actor: Seat, ref: CardRef, marker: Marker): Outcome {
+  const { id, loc } = t.onField(actor, ref);
+  const name = typeof marker?.name === 'string' ? marker.name.trim() : '';
+  if (name === '' || [...name].length > MARKER_NAME_MAX || typeof marker.color !== 'string') {
+    fail('invalid');
+  }
+  const added = { name, color: marker.color };
+  t.card(id).markers.push(added);
+  return {
+    event: {
+      type: 'marker',
+      card: t.logCard(id, []),
+      place: t.logPlace(loc),
+      marker: added,
+      added: true,
+    },
+    undoable: true,
+  };
+}
+
+function removeMarker(t: Table, actor: Seat, ref: CardRef, index: number): Outcome {
+  const { id, loc } = t.onField(actor, ref);
+  const card = t.card(id);
+  const removed = Number.isInteger(index) ? card.markers[index] : undefined;
+  if (!removed) fail('invalid');
+  card.markers.splice(index, 1);
+  return {
+    event: {
+      type: 'marker',
+      card: t.logCard(id, []),
+      place: t.logPlace(loc),
+      marker: removed,
+      added: false,
+    },
+    undoable: true,
+  };
+}
+
+function die(t: Table, sides: number): Outcome {
+  if (!Number.isInteger(sides) || sides < 2 || sides > 100) fail('invalid');
+  return { event: { type: 'die', sides, result: t.rng.int(sides) + 1 }, undoable: false };
+}
+
+function randomReveal(t: Table, actor: Seat): Outcome {
+  const hand = t.hand(actor);
+  if (hand.cards.length === 0) fail('empty-hand');
+  const id = hand.cards[t.rng.int(hand.cards.length)]!;
+  return { event: { type: 'randomReveal', card: t.logCard(id, SEATS) }, undoable: false };
+}
+
+function look(t: Table, actor: Seat, zoneId: string, count: number | undefined): Outcome {
+  const pile = t.pile(actor, zoneId);
+  const all = count === undefined;
+  if (!all && !isPositiveInt(count)) fail('invalid');
+  if (!all && pile.cards.length < count) fail('not-enough-cards');
+  const ids = all ? pile.cards.slice() : pile.cards.slice(0, count);
+  const before = ids.map((id) => t.seers(id));
+  t.state.looking[actor] = { zone: zoneId, ids };
+  return {
+    event: {
+      type: 'look',
+      zone: zoneId,
+      count: ids.length,
+      all,
+      cards: all ? [] : ids.map((id, i) => t.logCard(id, before[i]!)),
+    },
+    undoable: false,
+  };
+}
+
+function stopLooking(t: Table, actor: Seat): Outcome {
+  const current = t.state.looking[actor];
+  if (!current) fail('not-looking');
+  t.state.looking[actor] = null;
+  return { event: { type: 'stopLooking', zone: current.zone }, undoable: false };
+}
+
+function mulligan(t: Table, actor: Seat): Outcome {
+  const hand = t.hand(actor);
+  const deck = t.pile(actor, t.deckZoneId);
+  const count = hand.cards.length;
+  const deckFace = t.zoneDef(t.deckZoneId).face;
+  for (const id of hand.cards) resetForStack(t.card(id), deckFace);
+  deck.cards.push(...hand.cards.splice(0));
+  t.shufflePile(actor, t.deckZoneId);
+  const { ids, before } = t.drawCards(actor, count);
+  return {
+    event: { type: 'mulligan', count, cards: ids.map((id, i) => t.logCard(id, before[i]!)) },
+    undoable: false,
+  };
+}
+
+function endTurn(t: Table, actor: Seat): Outcome {
+  if (t.state.turn.active !== actor) fail('not-your-turn');
+  const next: Seat = actor === 0 ? 1 : 0;
+  t.state.turn = { number: t.state.turn.number + 1, active: next };
+  return { event: { type: 'endTurn', turn: t.state.turn.number, next }, undoable: true };
+}
+
+function run(t: Table, actor: Seat, op: Operation): Outcome {
   switch (op.type) {
     case 'draw':
       return draw(t, actor, op.count);
     case 'shuffle':
-      return shuffle(t, actor, op.zone, rng);
+      return shuffle(t, actor, op.zone);
     case 'flip':
       return flip(t, actor, op.card);
     case 'move':
@@ -390,6 +540,29 @@ function run(t: Table, actor: Seat, op: Operation, rng: Rng): Outcome {
       return attach(t, actor, op.card, op.host, op.face, op.over ?? false);
     case 'reveal':
       return reveal(t, actor, op.cards);
+    case 'counter':
+      return counter(t, actor, op.card, op.value);
+    case 'addMarker':
+      return addMarker(t, actor, op.card, op.marker);
+    case 'removeMarker':
+      return removeMarker(t, actor, op.card, op.index);
+    case 'coin':
+      return {
+        event: { type: 'coin', result: t.rng.int(2) === 0 ? 'heads' : 'tails' },
+        undoable: false,
+      };
+    case 'die':
+      return die(t, op.sides);
+    case 'randomReveal':
+      return randomReveal(t, actor);
+    case 'look':
+      return look(t, actor, op.zone, op.count);
+    case 'stopLooking':
+      return stopLooking(t, actor);
+    case 'mulligan':
+      return mulligan(t, actor);
+    case 'endTurn':
+      return endTurn(t, actor);
     default:
       return fail('invalid');
   }
@@ -402,7 +575,7 @@ function run(t: Table, actor: Seat, op: Operation, rng: Rng): Outcome {
 export function apply(state: TableState, actor: Seat, op: Operation, rng: Rng): ApplyResult {
   const draft = JSON.parse(JSON.stringify(state)) as TableState;
   try {
-    const { event, undoable } = run(new Table(draft), actor, op, rng);
+    const { event, undoable } = run(new Table(draft, rng), actor, op);
     const entry = { seq: draft.log.length + 1, actor, event, undoable };
     draft.log.push(entry);
     return { ok: true, state: draft, entry: JSON.parse(JSON.stringify(entry)) };

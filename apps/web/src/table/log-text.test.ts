@@ -236,3 +236,72 @@ describe('紀錄文字：可以點的卡名', () => {
     expect(hiddenSegments.every((s) => s.kind === 'text')).toBe(true);
   });
 });
+
+describe('紀錄文字：計數器、標記、隨機與回合', () => {
+  const place = { seat: 0 as Seat, zone: 'row', slot: 0 };
+
+  it('計數器', () => {
+    const c = card('火焰');
+    expect(text(0, { type: 'counter', card: c, place, from: null, to: 3 })).toBe(
+      '你在格位區第 1 格的火焰放上計數器 3',
+    );
+    expect(text(0, { type: 'counter', card: c, place, from: 1, to: 4 })).toBe(
+      '你把格位區第 1 格的火焰計數器從 1 改成 4',
+    );
+    expect(text(0, { type: 'counter', card: c, place, from: 4, to: null })).toBe(
+      '你拿掉格位區第 1 格的火焰計數器',
+    );
+  });
+
+  it('標記', () => {
+    const marker = { name: '中毒', color: '#4cc38a' };
+    expect(text(1, { type: 'marker', card: hidden(1), place, marker, added: true })).toBe(
+      '阿博在格位區第 1 格的 1 張牌加上標記「中毒」',
+    );
+    expect(text(0, { type: 'marker', card: card('火焰'), place, marker, added: false })).toBe(
+      '你拿掉格位區第 1 格的火焰標記「中毒」',
+    );
+  });
+
+  it('擲硬幣、擲骰子、隨機公開', () => {
+    expect(text(0, { type: 'coin', result: 'heads' })).toBe('你擲硬幣：正面');
+    expect(text(1, { type: 'coin', result: 'tails' })).toBe('阿博擲硬幣：反面');
+    expect(text(0, { type: 'die', sides: 6, result: 4 })).toBe('你擲 6 面骰：4');
+    expect(text(1, { type: 'randomReveal', card: card('岩石', 1) })).toBe(
+      '阿博從手牌隨機公開了岩石',
+    );
+  });
+
+  it('查看與搜尋牌堆', () => {
+    expect(
+      text(0, {
+        type: 'look',
+        zone: 'deck',
+        count: 2,
+        all: false,
+        cards: [card('火焰'), card('流水')],
+      }),
+    ).toBe('你查看了牌庫最上面 2 張：火焰、流水');
+    expect(
+      text(1, { type: 'look', zone: 'deck', count: 2, all: false, cards: [hidden(1), hidden(1)] }),
+    ).toBe('阿博查看了牌庫最上面 2 張');
+    expect(text(1, { type: 'look', zone: 'deck', count: 40, all: true, cards: [] })).toBe(
+      '阿博搜尋了牌庫（40 張）',
+    );
+    expect(text(1, { type: 'stopLooking', zone: 'deck' })).toBe('阿博看完了牌庫');
+  });
+
+  it('重抽', () => {
+    expect(text(0, { type: 'mulligan', count: 2, cards: [card('火焰'), card('流水')] })).toBe(
+      '你重抽，抽回 2 張牌：火焰、流水',
+    );
+    expect(text(1, { type: 'mulligan', count: 7, cards: Array(7).fill(hidden(1)) })).toBe(
+      '阿博重抽，抽回 7 張牌',
+    );
+  });
+
+  it('結束回合', () => {
+    expect(text(0, { type: 'endTurn', turn: 2, next: 1 })).toBe('你結束回合，換阿博（第 2 回合）');
+    expect(text(1, { type: 'endTurn', turn: 3, next: 0 })).toBe('阿博結束回合，換你（第 3 回合）');
+  });
+});

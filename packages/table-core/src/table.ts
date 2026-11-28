@@ -68,5 +68,12 @@ export function createTable(
     return { name: input.name, back: input.back, zones };
   }) as [PlayerState, PlayerState];
 
-  return { profile, players: sides, cards, turn: { number: 1, active: 0 }, log: [] };
+  return {
+    profile,
+    players: sides,
+    cards,
+    turn: { number: 1, active: 0 },
+    log: [],
+    looking: [null, null],
+  };
 }

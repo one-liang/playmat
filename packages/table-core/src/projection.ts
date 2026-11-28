@@ -2,6 +2,7 @@ import type {
   Card,
   CardView,
   HiddenPileCardView,
+  InstanceId,
   LogCard,
   LogCardView,
   LogEntry,
@@ -17,9 +18,23 @@ import type {
   ZoneView,
 } from './types';
 
-/** 這位玩家看不看得到這張牌的正面。 */
+/** 依牌面狀態判斷這位玩家看不看得到這張牌的正面。 */
 export function canSee(card: Pick<Card, 'face' | 'owner'>, viewer: Seat): boolean {
   return card.face === 'both' || (card.face === 'owner' && card.owner === viewer);
+}
+
+/** 這張牌是不是正在被擁有者查看（而且還在被查看的牌堆裡）。 */
+export function isLookedAt(state: TableState, id: InstanceId, viewer: Seat): boolean {
+  const look = state.looking[viewer];
+  if (!look || !look.ids.includes(id)) return false;
+  const zone = state.players[viewer].zones[look.zone];
+  return zone?.kind === 'pile' && zone.cards.includes(id);
+}
+
+/** 依牌面狀態和查看狀態，判斷這位玩家現在看不看得到這張牌的正面。 */
+export function seesCard(state: TableState, id: InstanceId, viewer: Seat): boolean {
+  const card = state.cards[id];
+  return !!card && (canSee(card, viewer) || isLookedAt(state, id, viewer));
 }
 
 function cardView(state: TableState, id: string, viewer: Seat): CardView {
@@ -33,7 +48,7 @@ function cardView(state: TableState, id: string, viewer: Seat): CardView {
     markers: card.markers.map((m) => ({ ...m })),
     attached: card.attached.map((a) => cardView(state, a, viewer)),
   };
-  if (!canSee(card, viewer)) return { hidden: true, ...shared };
+  if (!seesCard(state, id, viewer)) return { hidden: true, ...shared };
   return { hidden: false, ...shared, cardId: card.cardId, name: card.name };
 }
 
@@ -43,7 +58,7 @@ function pileCardView(
   viewer: Seat,
 ): VisibleCardView | HiddenPileCardView {
   const card = state.cards[id]!;
-  if (!canSee(card, viewer)) return { hidden: true, owner: card.owner };
+  if (!seesCard(state, id, viewer)) return { hidden: true, owner: card.owner };
   return cardView(state, id, viewer) as VisibleCardView;
 }
 
@@ -85,8 +100,14 @@ export function mapLogEvent<A, B>(
   switch (event.type) {
     case 'draw':
     case 'reveal':
+    case 'look':
+    case 'mulligan':
       return { ...event, cards: event.cards.map(card) };
     case 'shuffle':
+    case 'coin':
+    case 'die':
+    case 'stopLooking':
+    case 'endTurn':
       return { ...event };
     case 'move':
       return {
@@ -98,9 +119,19 @@ export function mapLogEvent<A, B>(
       };
     case 'flip':
     case 'rotate':
+    case 'counter':
       return { ...event, card: card(event.card), place: place(event.place) };
+    case 'marker':
+      return {
+        ...event,
+        card: card(event.card),
+        place: place(event.place),
+        marker: { ...event.marker },
+      };
     case 'attach':
       return { ...event, card: card(event.card), from: place(event.from), host: card(event.host) };
+    case 'randomReveal':
+      return { ...event, card: card(event.card) };
   }
 }
 
@@ -123,13 +154,22 @@ export function projectEntry(entry: LogEntry, viewer: Seat): LogEntryView {
  * 回傳的是新的物件，之後狀態再怎麼變都不會影響它。
  */
 export function projectFor(state: TableState, viewer: Seat): PlayerView {
-  const players = state.players.map((p): PlayerSideView => ({
-    name: p.name,
-    back: p.back,
-    zones: Object.fromEntries(
-      Object.entries(p.zones).map(([id, z]) => [id, zoneView(state, z, viewer)]),
-    ),
-  })) as [PlayerSideView, PlayerSideView];
+  const players = state.players.map((p, seat): PlayerSideView => {
+    const look = state.looking[seat];
+    return {
+      name: p.name,
+      back: p.back,
+      zones: Object.fromEntries(
+        Object.entries(p.zones).map(([id, z]) => [id, zoneView(state, z, viewer)]),
+      ),
+      looking: look
+        ? {
+            zone: look.zone,
+            count: look.ids.filter((id) => isLookedAt(state, id, seat as Seat)).length,
+          }
+        : null,
+    };
+  }) as [PlayerSideView, PlayerSideView];
 
   return {
     viewer,

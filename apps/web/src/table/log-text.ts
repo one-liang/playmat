@@ -148,6 +148,48 @@ function eventSegments(entry: LogEntryView, ctx: LogContext): Segment[] {
         from: placeSegments(e.from, ctx),
         host: cardSegments(e.host),
       });
+    case 'counter': {
+      const template =
+        e.from === null ? s.counterSet : e.to === null ? s.counterRemove : s.counterChange;
+      return fill(template, {
+        actor,
+        place: placeSegments(e.place, ctx),
+        card: cardSegments(e.card),
+        from: e.from ?? '',
+        to: e.to ?? '',
+      });
+    }
+    case 'marker':
+      return fill(e.added ? s.markerAdd : s.markerRemove, {
+        actor,
+        place: placeSegments(e.place, ctx),
+        card: cardSegments(e.card),
+        marker: e.marker.name,
+      });
+    case 'coin':
+      return fill(s.coin, { actor, result: e.result === 'heads' ? s.coinHeads : s.coinTails });
+    case 'die':
+      return fill(s.die, { actor, sides: e.sides, result: e.result });
+    case 'randomReveal':
+      return fill(s.randomReveal, { actor, card: cardSegments(e.card) });
+    case 'look': {
+      const zone = zoneDef(e.zone, ctx)?.name ?? e.zone;
+      if (e.all) return fill(s.search, { actor, zone, n: e.count });
+      const visible = e.cards.filter((c) => !c.hidden);
+      return visible.length > 0
+        ? fill(s.lookList, { actor, zone, n: e.count, cards: cardList(visible) })
+        : fill(s.look, { actor, zone, n: e.count });
+    }
+    case 'stopLooking':
+      return fill(s.stopLooking, { actor, zone: zoneDef(e.zone, ctx)?.name ?? e.zone });
+    case 'mulligan': {
+      const visible = e.cards.filter((c) => !c.hidden);
+      return visible.length > 0
+        ? fill(s.mulliganList, { actor, n: e.count, cards: cardList(visible) })
+        : fill(s.mulligan, { actor, n: e.count });
+    }
+    case 'endTurn':
+      return fill(s.endTurn, { actor, next: who(e.next, ctx), n: e.turn });
   }
 }
 
