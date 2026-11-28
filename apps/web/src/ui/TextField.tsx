@@ -1,7 +1,9 @@
+import { ChevronDown } from 'lucide-react';
 import {
   useId,
   type InputHTMLAttributes,
   type ReactNode,
+  type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
 import styles from './TextField.module.css';
@@ -86,6 +88,53 @@ export function TextArea({
         aria-describedby={hintId}
         {...rest}
       />
+      {hint && (
+        <p id={hintId} className={invalid ? styles.error : styles.hint}>
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export interface SelectFieldProps extends FieldProps, SelectHTMLAttributes<HTMLSelectElement> {
+  options: { value: string; label: string }[];
+}
+
+export function SelectField({
+  label,
+  hideLabel,
+  hint,
+  invalid,
+  className,
+  id,
+  options,
+  ...rest
+}: SelectFieldProps) {
+  const autoId = useId();
+  const inputId = id ?? autoId;
+  const hintId = hint ? `${inputId}-hint` : undefined;
+  return (
+    <div className={[styles.field, className].filter(Boolean).join(' ')}>
+      <label htmlFor={inputId} className={hideLabel ? 'visually-hidden' : styles.label}>
+        {label}
+      </label>
+      <div className={styles.control}>
+        <select
+          id={inputId}
+          className={[styles.input, styles.select].join(' ')}
+          aria-invalid={invalid || undefined}
+          aria-describedby={hintId}
+          {...rest}
+        >
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown size={16} className={styles.chevron} aria-hidden />
+      </div>
       {hint && (
         <p id={hintId} className={invalid ? styles.error : styles.hint}>
           {hint}

@@ -6,7 +6,7 @@ import { CollectionContext, type CollectionValue, type ImportProgress } from './
 import { importFiles as runImport, type ImportSummary } from './import';
 import { createDefaultProcessor, defaultConcurrency } from './processor';
 import { CollectionStore, requestPersistentStorage } from './store';
-import type { CardPatch, CardRecord, ImageProcessor } from './types';
+import type { CardPatch, CardRecord, DeckRecord, ImageProcessor } from './types';
 
 const s = zhTW.collection;
 /** 匯入時多久把新卡片和進度更新到畫面上一次。 */
@@ -28,6 +28,7 @@ export function CollectionProvider({
   const toast = useToast();
   const [status, setStatus] = useState<CollectionValue['status']>('loading');
   const [cards, setCards] = useState<CardRecord[]>([]);
+  const [decks, setDecks] = useState<DeckRecord[]>([]);
   const [importing, setImporting] = useState<ImportProgress | null>(null);
   const storeRef = useRef<CollectionStore | null>(null);
   const processorRef = useRef<ImageProcessor | null>(null);
@@ -45,10 +46,11 @@ export function CollectionProvider({
       .then(async (store) => {
         opened = store;
         if (cancelled) return store.close();
-        const list = await store.listCards();
+        const [list, deckList] = await Promise.all([store.listCards(), store.listDecks()]);
         if (cancelled) return;
         storeRef.current = store;
         setCards(list);
+        setDecks(deckList);
         setStatus('ready');
       })
       .catch(() => {
@@ -160,13 +162,54 @@ export function CollectionProvider({
 
   const deleteCard = useCallback(async (id: string) => {
     if (!storeRef.current) throw new Error('收藏還沒準備好');
-    const card = await storeRef.current.deleteCard(id);
+    const result = await storeRef.current.deleteCard(id);
     setCards((list) => list.filter((c) => c.id !== id));
-    if (card) {
-      const url = urls.current.get(card.imageId);
-      if (url) URL.revokeObjectURL(url);
-      urls.current.delete(card.imageId);
+    if (result && result.decks.length > 0) {
+      const changed = new Map(result.decks.map((d) => [d.id, d]));
+      setDecks((list) => list.map((d) => changed.get(d.id) ?? d));
     }
+  }, []);
+
+  const requireStore = () => {
+    if (!storeRef.current) throw new Error('收藏還沒準備好');
+    return storeRef.current;
+  };
+
+  const createDeck = useCallback(async (init: Pick<DeckRecord, 'name' | 'profileId'>) => {
+    const now = Date.now();
+    const deck = await requireStore().putDeck({
+      id: crypto.randomUUID(),
+      back: null,
+      cards: [],
+      createdAt: now,
+      updatedAt: now,
+      ...init,
+    });
+    setDecks((list) => [...list, deck]);
+    return deck;
+  }, []);
+
+  const saveDeck = useCallback(async (deck: DeckRecord) => {
+    // 先更新畫面，連續點加減張數時每次都用最新的牌組
+    setDecks((list) => list.map((d) => (d.id === deck.id ? deck : d)));
+    return requireStore().putDeck(deck);
+  }, []);
+
+  const deleteDeck = useCallback(async (id: string) => {
+    await requireStore().deleteDeck(id);
+    setDecks((list) => list.filter((d) => d.id !== id));
+  }, []);
+
+  const setDeckBack = useCallback(async (id: string, file: File | null) => {
+    const store = requireStore();
+    let image = null;
+    if (file) {
+      processorRef.current ??= createProcessorRef.current();
+      image = await processorRef.current.process(file);
+    }
+    const next = await store.setDeckBack(id, image);
+    setDecks((list) => list.map((d) => (d.id === id ? next : d)));
+    return next;
   }, []);
 
   const loadImage = useCallback(async (imageId: string) => {
@@ -184,22 +227,32 @@ export function CollectionProvider({
     () => ({
       status,
       cards,
+      decks,
       importing,
       importFiles,
       stopImport,
       updateCard,
       deleteCard,
+      createDeck,
+      saveDeck,
+      deleteDeck,
+      setDeckBack,
       loadImage,
       peekImage,
     }),
     [
       status,
       cards,
+      decks,
       importing,
       importFiles,
       stopImport,
       updateCard,
       deleteCard,
+      createDeck,
+      saveDeck,
+      deleteDeck,
+      setDeckBack,
       loadImage,
       peekImage,
     ],

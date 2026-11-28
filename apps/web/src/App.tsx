@@ -5,6 +5,8 @@ import { CollectionPage } from './collection/CollectionPage';
 import { CollectionProvider, type CollectionProviderProps } from './collection/CollectionProvider';
 import { fill } from './strings/format';
 import { zhTW } from './strings/zh-TW';
+import { DeckEditorPage } from './decks/DeckEditorPage';
+import { DeckListPage } from './decks/DeckListPage';
 import { ComponentGallery } from './ui/ComponentGallery';
 import { ToastProvider } from './ui/Toast';
 
@@ -33,6 +35,11 @@ function Home() {
           </a>
         </li>
         <li>
+          <a className={styles.link} href="#/decks">
+            {zhTW.nav.decks}
+          </a>
+        </li>
+        <li>
           <a className={styles.link} href="#/components">
             {zhTW.gallery.open}
           </a>
@@ -44,9 +51,13 @@ function Home() {
 }
 
 function Route({ hash }: { hash: string }) {
+  const deck = /^#\/decks\/([\w-]+)$/.exec(hash);
+  if (deck) return <DeckEditorPage deckId={deck[1]!} />;
   switch (hash) {
     case '#/collection':
       return <CollectionPage />;
+    case '#/decks':
+      return <DeckListPage />;
     case '#/components':
       return <ComponentGallery />;
     default:

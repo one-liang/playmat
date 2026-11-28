@@ -91,7 +91,8 @@ function CardEditor({
   allTags: string[];
   onDeleted: () => void;
 }) {
-  const { updateCard, deleteCard } = useCollection();
+  const { updateCard, deleteCard, decks } = useCollection();
+  const usedIn = decks.filter((d) => d.cards.some((c) => c.cardId === card.id)).length;
   const toast = useToast();
   const [name, setName] = useState(card.name);
   const [note, setNote] = useState(card.note);
@@ -175,7 +176,10 @@ function CardEditor({
         <div className={styles.danger}>
           {confirming ? (
             <div className={styles.confirm} role="group" aria-label={s.deleteCard}>
-              <p>{s.deleteConfirm}</p>
+              <p>
+                {s.deleteConfirm}
+                {usedIn > 0 && <> {fill(s.deleteConfirmUsed, { n: usedIn })}</>}
+              </p>
               <div className={styles.confirmActions}>
                 <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
                   {s.deleteCancel}

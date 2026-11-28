@@ -1,6 +1,6 @@
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction } from 'idb';
 import { normalizeTags } from './text';
-import type { CardPatch, CardRecord, ImageRecord, ProcessedImage } from './types';
+import type { CardPatch, CardRecord, DeckRecord, ImageRecord, ProcessedImage } from './types';
 
 interface CollectionSchema extends DBSchema {
   cards: {
@@ -12,22 +12,34 @@ interface CollectionSchema extends DBSchema {
     key: string;
     value: ImageRecord;
   };
+  decks: {
+    key: string;
+    value: DeckRecord;
+  };
 }
 
-export const DEFAULT_DB_NAME = 'playmat';
-const DB_VERSION = 1;
+type StoreName = 'cards' | 'images' | 'decks';
+type WriteTx = IDBPTransaction<CollectionSchema, StoreName[], 'readwrite'>;
 
-/** 收藏存在瀏覽器的 IndexedDB：cards 放卡片資料，images 放卡圖。 */
+export const DEFAULT_DB_NAME = 'playmat';
+const DB_VERSION = 2;
+
+/**
+ * 收藏存在瀏覽器的 IndexedDB：cards 放卡片資料，images 放卡圖和自訂牌背，decks 放牌組。
+ */
 export class CollectionStore {
   private constructor(private readonly db: IDBPDatabase<CollectionSchema>) {}
 
   static async open(name = DEFAULT_DB_NAME): Promise<CollectionStore> {
     const db = await openDB<CollectionSchema>(name, DB_VERSION, {
-      upgrade(db) {
-        const cards = db.createObjectStore('cards', { keyPath: 'id' });
-        cards.createIndex('by-image', 'imageId', { unique: true });
-        cards.createIndex('by-source', 'sourceHash');
-        db.createObjectStore('images', { keyPath: 'id' });
+      upgrade(db, oldVersion) {
+        if (oldVersion < 1) {
+          const cards = db.createObjectStore('cards', { keyPath: 'id' });
+          cards.createIndex('by-image', 'imageId', { unique: true });
+          cards.createIndex('by-source', 'sourceHash');
+          db.createObjectStore('images', { keyPath: 'id' });
+        }
+        if (oldVersion < 2) db.createObjectStore('decks', { keyPath: 'id' });
       },
     });
     return new CollectionStore(db);
@@ -101,21 +113,75 @@ export class CollectionStore {
     return next;
   }
 
-  /** 刪除卡片和它的卡圖，回傳刪掉的卡片。 */
-  async deleteCard(id: string): Promise<CardRecord | null> {
-    const tx = this.db.transaction(['cards', 'images'], 'readwrite');
+  /** 刪除卡片和它的卡圖，也從所有牌組移除。回傳刪掉的卡片和改過的牌組。 */
+  async deleteCard(id: string): Promise<{ card: CardRecord; decks: DeckRecord[] } | null> {
+    const tx = this.db.transaction(['cards', 'images', 'decks'], 'readwrite');
     const card = await tx.objectStore('cards').get(id);
     if (!card) {
       await tx.done;
       return null;
     }
-    await Promise.all([
-      tx.objectStore('cards').delete(id),
-      tx.objectStore('images').delete(card.imageId),
-      tx.done,
-    ]);
-    return card;
+    await tx.objectStore('cards').delete(id);
+    const changed: DeckRecord[] = [];
+    for (const deck of await tx.objectStore('decks').getAll()) {
+      if (!deck.cards.some((c) => c.cardId === id)) continue;
+      const next = { ...deck, cards: deck.cards.filter((c) => c.cardId !== id) };
+      changed.push(next);
+      await tx.objectStore('decks').put(next);
+    }
+    await releaseImage(tx, card.imageId);
+    await tx.done;
+    return { card, decks: changed };
   }
+
+  async listDecks(): Promise<DeckRecord[]> {
+    const decks = await this.db.getAll('decks');
+    return decks.sort((a, b) => a.createdAt - b.createdAt);
+  }
+
+  /** 新增或更新牌組，張數是 0 的項目會拿掉。 */
+  async putDeck(deck: DeckRecord): Promise<DeckRecord> {
+    const next: DeckRecord = {
+      ...deck,
+      name: deck.name.normalize('NFC').trim() || deck.name,
+      cards: deck.cards.filter((c) => c.count > 0),
+      updatedAt: Date.now(),
+    };
+    await this.db.put('decks', next);
+    return next;
+  }
+
+  async deleteDeck(id: string): Promise<void> {
+    const tx = this.db.transaction(['cards', 'images', 'decks'], 'readwrite');
+    const deck = await tx.objectStore('decks').get(id);
+    await tx.objectStore('decks').delete(id);
+    if (deck?.back) await releaseImage(tx, deck.back);
+    await tx.done;
+  }
+
+  /** 換牌組的牌背；image 是 null 時改回內建牌背。沒有其他地方用到的舊牌背會刪掉。 */
+  async setDeckBack(id: string, image: ProcessedImage | null): Promise<DeckRecord> {
+    const tx = this.db.transaction(['cards', 'images', 'decks'], 'readwrite');
+    const deck = await tx.objectStore('decks').get(id);
+    if (!deck) throw new Error(`找不到牌組 ${id}`);
+    if (image) {
+      await tx.objectStore('images').put({ id: image.imageId, type: image.type, data: image.data });
+    }
+    const next: DeckRecord = { ...deck, back: image?.imageId ?? null, updatedAt: Date.now() };
+    await tx.objectStore('decks').put(next);
+    if (deck.back && deck.back !== next.back) await releaseImage(tx, deck.back);
+    await tx.done;
+    return next;
+  }
+}
+
+/** 沒有卡片、也沒有牌組拿來當牌背時，刪掉這張圖。 */
+async function releaseImage(tx: WriteTx, imageId: string) {
+  const usedByCard = await tx.objectStore('cards').index('by-image').count(imageId);
+  if (usedByCard > 0) return;
+  const decks = await tx.objectStore('decks').getAll();
+  if (decks.some((d) => d.back === imageId)) return;
+  await tx.objectStore('images').delete(imageId);
 }
 
 /** 向瀏覽器申請永久儲存，避免收藏被自動清掉。不支援時回傳 false。 */
