@@ -206,7 +206,7 @@
   - `apps/worker`：Worker 和 Durable Object，部署時一起提供 `apps/web` 的建置結果。
 - **已實測的平台限制**（S1，見 [ADR 0002](adr/0002-cloudflare-free-tier-single-worker.md)）：
   - Durable Object 的 SQLite 單筆上限約 8 MiB，卡圖不用分段，一張存成一筆。
-  - Durable Object 不受 Worker 的 10 ms CPU 限制，一個牌桌操作約 1 ms。
+  - Durable Object 不受 Worker 的 10 ms CPU 限制，一個牌桌操作只要幾毫秒。
   - 免費方案最先碰到的是每天寫 10 萬列，所以每個操作只寫一列快照。
 
 ## 六、部署與環境
