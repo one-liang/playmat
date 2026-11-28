@@ -1,0 +1,80 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.image {
+  width: 100%;
+  max-height: min(70vh, 34rem);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 100%;
+}
+
+.saved {
+  min-height: 1.25em;
+  margin-top: calc(var(--space-2) * -1);
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
+.danger {
+  margin-top: auto;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.deleteButton {
+  color: var(--danger-text);
+}
+
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.confirmActions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.position {
+  min-width: 4.5rem;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.trailingIcon {
+  margin-left: 2px;
+}
+
+@media (max-width: 44rem) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .image {
+    width: min(100%, 16rem);
+    justify-self: center;
+  }
+}

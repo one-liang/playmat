@@ -8,6 +8,10 @@
   box-shadow: var(--shadow-float);
 }
 
+.lg {
+  width: min(60rem, calc(100vw - 2rem));
+}
+
 .dialog[open] {
   animation: dialog-in var(--duration) var(--ease-out);
 }

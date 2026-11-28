@@ -1,0 +1,68 @@
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  height: 3rem;
+  padding: 0 var(--space-6);
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.brand {
+  color: var(--text);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+}
+
+.links {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 3rem;
+  padding: 0 var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+}
+
+.link:hover {
+  color: var(--text);
+}
+
+/* 目前所在的頁面：文字變亮、底部一條強調色 */
+.link[aria-current='page'] {
+  color: var(--text);
+}
+
+.link[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  inset: auto var(--space-2) -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.link:focus-visible {
+  outline-offset: -4px;
+}
+
+@media (max-width: 40rem) {
+  .bar {
+    padding: 0 var(--space-4);
+    gap: var(--space-4);
+  }
+}

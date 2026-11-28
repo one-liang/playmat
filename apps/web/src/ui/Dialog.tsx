@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { zhTW } from '../strings/zh-TW';
 import styles from './Dialog.module.css';
 
@@ -10,10 +10,22 @@ export interface DialogProps {
   children: ReactNode;
   /** 底部的按鈕，主要動作放最右邊。 */
   actions?: ReactNode;
+  /** lg 用在要放大卡圖的對話框。 */
+  size?: 'md' | 'lg';
+  /** 對話框裡的按鍵，例如左右鍵切換卡片。 */
+  onKeyDown?: (event: KeyboardEvent<HTMLDialogElement>) => void;
 }
 
 /** 對話框：用瀏覽器原生的 dialog，Escape 或點背景會關閉，焦點由瀏覽器管理。 */
-export function Dialog({ open, title, onClose, children, actions }: DialogProps) {
+export function Dialog({
+  open,
+  title,
+  onClose,
+  children,
+  actions,
+  size = 'md',
+  onKeyDown,
+}: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -28,7 +40,8 @@ export function Dialog({ open, title, onClose, children, actions }: DialogProps)
   return (
     <dialog
       ref={ref}
-      className={styles.dialog}
+      className={[styles.dialog, styles[size]].join(' ')}
+      onKeyDown={onKeyDown}
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();
