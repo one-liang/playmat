@@ -2,3 +2,15 @@
 .impeccable/decision/
 .impeccable/review/
 .impeccable/config.local.json
+
+# 相依套件與建置產物
+node_modules/
+dist/
+coverage/
+.wrangler/
+apps/worker/worker-configuration.d.ts
+playwright-report/
+test-results/
+*.tsbuildinfo
+.env
+.dev.vars
