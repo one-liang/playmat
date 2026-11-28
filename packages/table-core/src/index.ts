@@ -10,4 +10,5 @@ export type * from './types';
 export { cryptoRng, seededRng, type RandomSource, type Rng } from './rng';
 export { createTable } from './table';
 export { validateLayout, type LayoutProblem } from './profile';
-export { canSee, projectFor } from './projection';
+export { canSee, projectEntry, projectFor } from './projection';
+export { apply } from './operations';

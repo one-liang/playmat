@@ -139,7 +139,111 @@ export interface TableState {
   players: [PlayerState, PlayerState];
   cards: Record<InstanceId, Card>;
   turn: TurnState;
+  log: LogEntry[];
 }
+
+/** 指定一張牌：用實例識別碼，或用區域裡的位置（牌堆的 0 是最上面，格位區是第幾格）。 */
+export type CardRef = { id: InstanceId } | { zone: string; index: number };
+
+/**
+ * 移動的目的地，一律是操作者自己的區域。
+ * 牌堆：index 是放進去之後從上面數第幾張，預設最上面，'bottom' 是最下面。
+ * 手牌區：index 是放進去之後的位置，預設最右邊。
+ * 格位區：slot 必填，而且那一格要是空的。
+ * 自由區：x、y 必填，以區域寬高的比例表示。
+ */
+export interface Target {
+  zone: string;
+  index?: number | 'bottom';
+  slot?: number;
+  x?: number;
+  y?: number;
+}
+
+/** 玩家送出的操作請求。 */
+export type Operation =
+  | { type: 'draw'; count: number }
+  | { type: 'shuffle'; zone: string }
+  | { type: 'move'; card: CardRef; to: Target; face?: Face }
+  | { type: 'flip'; card: CardRef }
+  | { type: 'rotate'; card: CardRef; rotation: Rotation }
+  /**
+   * 疊成附屬牌：預設把 card 疊到 host 底下；over 為 true 時把 card 放到 host 上面，
+   * card 取代 host 的位置，host 那一疊變成 card 的附屬牌，計數器和標記跟著那一疊。
+   */
+  | { type: 'attach'; card: CardRef; host: InstanceId; face?: Face; over?: boolean }
+  | { type: 'reveal'; cards: InstanceId[] };
+
+/** 操作被拒絕的原因。介面依 code 顯示對應的說明文字。 */
+export type OpErrorCode =
+  | 'invalid'
+  | 'no-such-zone'
+  | 'no-such-card'
+  | 'not-yours'
+  | 'not-enough-cards'
+  | 'slot-occupied'
+  | 'not-a-pile'
+  | 'hand-face-fixed'
+  | 'host-not-on-field'
+  | 'cannot-reveal';
+
+export interface OpError {
+  code: OpErrorCode;
+}
+
+/** 紀錄裡提到的一張牌，記下當時有哪些玩家看得到它。 */
+export interface LogCard {
+  id: InstanceId;
+  owner: Seat;
+  cardId: string;
+  name: string;
+  /** 操作前或操作後看得到這張牌正面的玩家。 */
+  seenBy: Seat[];
+}
+
+/** 投影後紀錄裡的一張牌：看不到的玩家只知道是誰的牌。 */
+export type LogCardView =
+  | { hidden: false; id: InstanceId; owner: Seat; cardId: string; name: string }
+  | { hidden: true; owner: Seat };
+
+/** 紀錄裡的位置。 */
+export interface LogPlace<C> {
+  seat: Seat;
+  zone: string;
+  /** 牌堆或手牌區的位置。 */
+  index?: number | 'bottom';
+  /** 格位區的第幾格。 */
+  slot?: number;
+  /** 原本疊在哪張牌底下。 */
+  under?: C;
+}
+
+/** 一筆紀錄的內容。C 是牌的表示方式：完整紀錄用 LogCard，投影後用 LogCardView。 */
+export type LogEvent<C> =
+  | { type: 'draw'; cards: C[] }
+  | { type: 'shuffle'; zone: string; count: number }
+  | { type: 'move'; card: C; attached: C[]; from: LogPlace<C>; to: LogPlace<C>; face: Face }
+  | { type: 'flip'; card: C; place: LogPlace<C>; face: Face }
+  | { type: 'rotate'; card: C; place: LogPlace<C>; rotation: Rotation }
+  | { type: 'attach'; card: C; from: LogPlace<C>; host: C; over: boolean }
+  | { type: 'reveal'; cards: C[] };
+
+export interface LogEntry {
+  seq: number;
+  actor: Seat;
+  event: LogEvent<LogCard>;
+  /** 這筆操作之後能不能撤回：讓操作者看到隱藏資訊、或用到亂數的操作不能撤回。 */
+  undoable: boolean;
+}
+
+export interface LogEntryView {
+  seq: number;
+  actor: Seat;
+  event: LogEvent<LogCardView>;
+}
+
+export type ApplyResult =
+  { ok: true; state: TableState; entry: LogEntry } | { ok: false; error: OpError };
 
 /** 某位玩家看得到正面的牌。 */
 export interface VisibleCardView {
@@ -193,4 +297,5 @@ export interface PlayerView {
   profile: TableProfile;
   players: [PlayerSideView, PlayerSideView];
   turn: TurnState;
+  log: LogEntryView[];
 }

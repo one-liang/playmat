@@ -1,13 +1,16 @@
 import { PROTOCOL_VERSION } from '@playmat/table-core';
+import { zhTW } from './strings/zh-TW';
 
-/** 暫時的首頁，T03 之後會換成正式介面，文字也會移到字串檔。 */
+const s = zhTW.app;
+
+/** 暫時的首頁，之後會換成正式介面。 */
 export function App() {
   return (
     <main>
-      <h1>playmat</h1>
-      <p>線上卡牌桌面建置中</p>
+      <h1>{s.name}</h1>
+      <p>{s.building}</p>
       <p>
-        <small>協定版本 {PROTOCOL_VERSION}</small>
+        <small>{s.protocolVersion.replace('{n}', String(PROTOCOL_VERSION))}</small>
       </p>
     </main>
   );
