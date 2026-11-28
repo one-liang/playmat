@@ -5,7 +5,12 @@ on:
   workflow_dispatch:
   push:
     branches: ['feature/s1-*']
-    paths: ['spikes/s1-platform-limits/**', '.github/workflows/spike-s1.yml']
+    # 只有量測程式改了才重測；改文件或結果檔不觸發
+    paths:
+      - 'spikes/s1-platform-limits/src/**'
+      - 'spikes/s1-platform-limits/scripts/**'
+      - 'spikes/s1-platform-limits/wrangler.jsonc'
+      - '.github/workflows/spike-s1.yml'
 
 concurrency:
   group: spike-s1
@@ -46,6 +51,8 @@ jobs:
         run: node scripts/measure.mjs "${{ steps.deploy.outputs.url }}" results.json
       - name: 整理結果
         if: always() && steps.deploy.outcome == 'success'
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           sleep 10
           kill "$(cat tail.pid)" || true

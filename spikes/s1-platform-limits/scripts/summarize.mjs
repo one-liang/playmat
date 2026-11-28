@@ -57,14 +57,17 @@ for (const e of events) {
     outcome: e.outcome,
     cpu: e.cpuTime ?? null,
     wall: e.wallTime ?? null,
-    model: e.executionModel ?? (e.entrypoint ? 'durableObject' : 'stateless'),
+    model: e.executionModel,
   });
   byLabel.set(label, list);
 }
 
+/**
+ * 只取指定執行環境的那一筆。tail 是抽樣記錄，常常漏掉事件，
+ * 漏掉時寧可顯示「-」，也不要拿 Worker 轉送那一筆（結果是 canceled、CPU 0）頂替。
+ */
 function tailFor(label, model) {
-  const list = byLabel.get(label) ?? [];
-  return list.find((x) => x.model === model) ?? list[0] ?? null;
+  return (byLabel.get(label) ?? []).find((x) => x.model === model) ?? null;
 }
 
 const lines = [];
@@ -77,6 +80,7 @@ const median = (xs) => {
 out('# S1 量測結果');
 out();
 out(`- Worker：${results.base}`);
+if (process.env.RUN_URL) out(`- 工作流程：${process.env.RUN_URL}`);
 out(`- 開始：${results.startedAt}，結束：${results.finishedAt ?? '未完成'}`);
 out(
   `- 校正：本機每毫秒 CPU 約 ${results.itersPerMs?.toLocaleString()} 次迭代（Node ${results.node}）`,

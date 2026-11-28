@@ -1,6 +1,6 @@
 # S1 平台限制實測
 
-實測 Cloudflare 免費方案下 Worker 和 Durable Object 的實際限制，結果寫在 [ADR 0002](../../docs/adr/0002-cloudflare-free-tier-single-worker.md)。這裡的程式只用來量測，不是產品的一部分。
+實測 Cloudflare 免費方案下 Worker 和 Durable Object 的實際限制，結論寫在 [ADR 0002](../../docs/adr/0002-cloudflare-free-tier-single-worker.md)，每次量測的完整數字放在 [results/](results/)。這裡的程式只用來量測，不是產品的一部分。
 
 ## 量什麼
 
@@ -15,12 +15,12 @@
 
 Worker 裡的時鐘在純運算時不會前進，所以 CPU 時間有兩個來源：
 
-- `wrangler tail` 記下的每次呼叫的實際 CPU 毫秒。
-- 量測腳本在 GitHub Actions 的機器上換算「多少次迭代等於 1 毫秒 CPU」。
+- `wrangler tail` 記下的每次呼叫的實際 CPU 毫秒。tail 是抽樣記錄，會漏掉一部分事件，表格裡的「-」就是沒記到。
+- 量測腳本在 GitHub Actions 的機器上換算「多少次迭代等於 1 毫秒 CPU」。這只是大概的運算量：剛啟動、還沒被 JIT 最佳化的程式會慢上十倍左右，實際 CPU 以 tail 為準。
 
 ## 怎麼跑
 
-在 GitHub Actions 手動執行「S1 平台限制實測」工作流程，或推送到 `feature/s1-*` 分支。它會：
+在 GitHub Actions 手動執行「S1 平台限制實測」工作流程（工作流程檔要先合併到 `main` 才能手動執行），或在 `feature/s1-*` 分支改了量測程式後推送。它會：
 
 1. 用 repo 的 Cloudflare Secrets 部署 `playmat-spike-s1`。
 2. 開 `wrangler tail` 記錄每次呼叫。
