@@ -1,0 +1,4 @@
+# Impeccable 的決策圖卡與審查截圖，屬於設計過程的暫存檔
+.impeccable/decision/
+.impeccable/review/
+.impeccable/config.local.json
