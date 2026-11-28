@@ -140,6 +140,14 @@ export interface TableState {
   cards: Record<InstanceId, Card>;
   turn: TurnState;
   log: LogEntry[];
+  /** 每位玩家正在查看的牌堆和看到的牌，沒有在查看時是 null。 */
+  looking: [LookState | null, LookState | null];
+}
+
+/** 正在查看的牌堆：這些牌在查看期間對擁有者投影成看得到。 */
+export interface LookState {
+  zone: string;
+  ids: InstanceId[];
 }
 
 /** 指定一張牌：用實例識別碼，或用區域裡的位置（牌堆的 0 是最上面，格位區是第幾格）。 */
@@ -172,7 +180,21 @@ export type Operation =
    * card 取代 host 的位置，host 那一疊變成 card 的附屬牌，計數器和標記跟著那一疊。
    */
   | { type: 'attach'; card: CardRef; host: InstanceId; face?: Face; over?: boolean }
-  | { type: 'reveal'; cards: InstanceId[] };
+  | { type: 'reveal'; cards: InstanceId[] }
+  /** 設定計數器的數字；null 表示拿掉計數器。 */
+  | { type: 'counter'; card: CardRef; value: number | null }
+  | { type: 'addMarker'; card: CardRef; marker: Marker }
+  | { type: 'removeMarker'; card: CardRef; index: number }
+  | { type: 'coin' }
+  | { type: 'die'; sides: number }
+  /** 從自己的手牌隨機選一張並公開。 */
+  | { type: 'randomReveal' }
+  /** 查看自己牌堆最上面 count 張；沒有 count 就是搜尋整個牌堆。 */
+  | { type: 'look'; zone: string; count?: number }
+  | { type: 'stopLooking' }
+  /** 重抽：手牌全部洗回牌庫，再抽回同樣張數。 */
+  | { type: 'mulligan' }
+  | { type: 'endTurn' };
 
 /** 操作被拒絕的原因。介面依 code 顯示對應的說明文字。 */
 export type OpErrorCode =
@@ -185,7 +207,11 @@ export type OpErrorCode =
   | 'not-a-pile'
   | 'hand-face-fixed'
   | 'host-not-on-field'
-  | 'cannot-reveal';
+  | 'cannot-reveal'
+  | 'not-on-field'
+  | 'empty-hand'
+  | 'not-your-turn'
+  | 'not-looking';
 
 export interface OpError {
   code: OpErrorCode;
@@ -226,7 +252,17 @@ export type LogEvent<C> =
   | { type: 'flip'; card: C; place: LogPlace<C>; face: Face }
   | { type: 'rotate'; card: C; place: LogPlace<C>; rotation: Rotation }
   | { type: 'attach'; card: C; from: LogPlace<C>; host: C; over: boolean }
-  | { type: 'reveal'; cards: C[] };
+  | { type: 'reveal'; cards: C[] }
+  | { type: 'counter'; card: C; place: LogPlace<C>; from: number | null; to: number | null }
+  | { type: 'marker'; card: C; place: LogPlace<C>; marker: Marker; added: boolean }
+  | { type: 'coin'; result: 'heads' | 'tails' }
+  | { type: 'die'; sides: number; result: number }
+  | { type: 'randomReveal'; card: C }
+  /** 查看牌堆：all 為 true 是搜尋整個牌堆，cards 只列出查看最上面幾張時看到的牌。 */
+  | { type: 'look'; zone: string; count: number; all: boolean; cards: C[] }
+  | { type: 'stopLooking'; zone: string }
+  | { type: 'mulligan'; count: number; cards: C[] }
+  | { type: 'endTurn'; turn: number; next: Seat };
 
 export interface LogEntry {
   seq: number;
@@ -289,6 +325,8 @@ export interface PlayerSideView {
   name: string;
   back: string | null;
   zones: Record<string, ZoneView>;
+  /** 這位玩家正在查看哪個牌堆、看了幾張；雙方都看得到。 */
+  looking: { zone: string; count: number } | null;
 }
 
 /** 依玩家投影後的牌桌：只有這位玩家看得到的內容。 */
