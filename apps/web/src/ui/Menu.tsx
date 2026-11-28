@@ -53,8 +53,17 @@ export function Menu({ label, at, items, onClose }: MenuProps) {
   }, [at]);
 
   useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const menu = menuRef.current;
     const first = enabled[0];
     if (first !== undefined) itemRefs.current[first]?.focus();
+    return () => {
+      // 關掉選單後焦點回到打開它的地方；點了別的地方就讓瀏覽器聚焦那裡
+      const active = document.activeElement;
+      if (opener?.isConnected && (!active || active === document.body || menu?.contains(active))) {
+        opener.focus();
+      }
+    };
     // 只在打開時聚焦第一個項目
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

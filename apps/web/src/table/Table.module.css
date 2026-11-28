@@ -1,0 +1,734 @@
+/* 單人牌桌：工具列、牌墊、雙方手牌、右側對戰紀錄 */
+
+.screen {
+  /* 牌的大小由程式依牌桌主區算出：--card-w 牌堆、--field-w 場上、--hand-w 和 --hand-small-w 手牌。
+     這裡的間距和邊框改了，geometry.ts 的 CHROME 要一起改。 */
+  --stack-step: 14px;
+
+  display: grid;
+  grid-template-rows: 3rem minmax(0, 1fr);
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dragging,
+.dragging * {
+  cursor: grabbing !important;
+}
+
+/* 上方工具列：左邊名稱、正中間回合數、右邊工具；右邊放不下時回合數往左讓 */
+.toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: 0 var(--space-2) 0 var(--space-4);
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.lead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.brand {
+  color: var(--text);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+}
+
+.mode {
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--line);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.turn {
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+}
+
+.tools {
+  display: flex;
+  justify-self: end;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.narrowOnly {
+  display: none;
+}
+
+/* 牌墊與右側面板 */
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  min-height: 0;
+}
+
+.table {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 0;
+  /* 放得下時下方手牌沉到畫面底下的那一截要裁掉，不能變成捲軸 */
+  overflow: clip;
+  padding: var(--space-1) var(--space-3) 0;
+}
+
+/* 畫面太小、最小的牌也放不下時才會捲動 */
+.scroll {
+  overflow: auto;
+}
+
+/* 牌桌上的虛線代表可以放牌的區域；停用的按鈕改用實線，免得看起來像空格位 */
+.screen button:disabled:not([aria-busy]) {
+  border-style: solid;
+}
+
+.halves {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 1px minmax(0, 1fr);
+  gap: var(--space-2);
+  flex: 1 0 0;
+  min-width: var(--mat-min-w, 0);
+  min-height: var(--mat-min-h, 0);
+  padding: var(--space-2);
+  border-radius: var(--radius-panel);
+  background: var(--mat);
+}
+
+.centerLine {
+  margin: 0 var(--space-6);
+  background: var(--line);
+}
+
+.half {
+  display: grid;
+  gap: var(--space-2);
+  min-height: 0;
+}
+
+/* 區域：虛線框，左上角名稱和張數 */
+.zone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 2px var(--space-2) var(--space-1);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-panel);
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.zone-free {
+  border-color: var(--line);
+}
+
+.zoneHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+}
+
+.zoneButton,
+.plateButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.zoneButton {
+  margin: -2px -4px;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.plateButton {
+  margin: -2px;
+  padding: 2px 4px 2px 2px;
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+}
+
+.zoneButton:hover,
+.plateButton:hover {
+  background: var(--raised-hover);
+  color: var(--text);
+}
+
+.zoneButton:focus-visible,
+.plateButton:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.zoneChevron {
+  flex: none;
+  opacity: 0.7;
+}
+
+/* 觸控時把點擊範圍往外撐大，版面不動 */
+@media (pointer: coarse) {
+  .zoneButton {
+    margin: -8px -10px;
+    padding: 8px 10px;
+  }
+
+  .plateButton {
+    margin: -8px;
+    padding: 8px;
+  }
+}
+
+.zoneName {
+  overflow: hidden;
+  font-weight: var(--weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zoneCount {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 隱藏資訊的小字：放不下一行就折成兩行（geometry.ts 已把兩行的高度算進去） */
+.zoneNote {
+  display: -webkit-box;
+  flex: none;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  text-align: center;
+  /* 優先在逗號後面換行，一段太長才在字中間斷 */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* 沒有隱藏資訊那行的區域，查看中的狀態浮在底部，不佔版面 */
+.zoneNoteFloat {
+  display: block;
+  position: absolute;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  bottom: var(--space-1);
+  left: 50%;
+  z-index: 2;
+  max-width: calc(100% - var(--space-4));
+  padding: 0 var(--space-2);
+  translate: -50% 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  color: var(--text);
+}
+
+/* 拖曳時：擁有者的區域亮起，其他變暗；指標所在的區域再亮一階 */
+.dropValid {
+  border-style: solid;
+  border-color: var(--text-muted);
+  background: rgb(236 237 239 / 0.04);
+}
+
+.dropDim {
+  opacity: 0.38;
+}
+
+.dropOver {
+  border-style: solid;
+  border-color: var(--text);
+  background: rgb(236 237 239 / 0.1);
+}
+
+/* 牌堆：只露出最上面那張，後面兩層邊線表示厚度 */
+.pileBody {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+}
+
+.pile {
+  position: relative;
+  width: var(--card-w);
+}
+
+.pileStacked::before,
+.pileStacked::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+}
+
+.pileStacked::before {
+  translate: 3px 3px;
+}
+
+.pileStacked::after {
+  translate: 1.5px 1.5px;
+}
+
+.emptyCard {
+  display: grid;
+  place-items: center;
+  width: var(--card-w);
+  aspect-ratio: 63 / 88;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-card);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+/* 場上的牌可以比牌堆大 */
+.freeBody,
+.slotsBody {
+  --card-w: var(--field-w);
+}
+
+/* 自由區：牌的中心放在記下的比例位置 */
+.freeBody {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.placed {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.placed:has(:hover),
+.placed:has(:focus-visible),
+.placed:has([aria-pressed='true']) {
+  z-index: 5;
+}
+
+/* 格位區 */
+.slotsBody {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 0;
+}
+
+.slot {
+  border-radius: var(--radius-card);
+}
+
+/* 附屬牌往下錯開，露出一截 */
+.stack {
+  position: relative;
+  padding-bottom: calc(var(--stack-n) * var(--stack-step));
+}
+
+/* 要蓋過後面 .card 的 position: relative */
+.stack .attached {
+  position: absolute;
+  top: calc(var(--stack-i) * var(--stack-step));
+  left: 0;
+}
+
+/* 牌 */
+.card {
+  position: relative;
+  z-index: 1;
+  display: block;
+  flex: none;
+  width: var(--card-w);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: none;
+  color: inherit;
+  cursor: grab;
+  touch-action: none;
+  /* 計數器和標記依牌的寬度縮放（cqw） */
+  container-type: inline-size;
+  transition:
+    translate var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
+}
+
+.card-hand {
+  width: var(--hand-w);
+}
+
+.card-handSmall {
+  width: var(--hand-small-w);
+}
+
+.card-look {
+  width: clamp(4.5rem, 8vw, 6.5rem);
+}
+
+.face {
+  display: block;
+  width: 100%;
+}
+
+.missingFace {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 63 / 88;
+  padding: var(--space-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  font-size: var(--text-xs);
+  text-align: center;
+  word-break: break-all;
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.selected,
+.selected:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pickable {
+  outline: 2px dashed var(--text);
+  outline-offset: 2px;
+  cursor: pointer;
+}
+
+.dragSource {
+  opacity: 0.35;
+}
+
+/* 計數器和標記這一層反向轉回來；橫放時寬高對調，貼齊轉過的牌面 */
+.chips {
+  position: absolute;
+  inset: 0;
+  rotate: calc(var(--rot, 0deg) * -1);
+  pointer-events: none;
+}
+
+.sideways .chips {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: calc(100cqw * 88 / 63);
+  height: 100cqw;
+  translate: -50% -50%;
+}
+
+.counter {
+  --chip-h: clamp(16px, 30cqw, 1.5rem);
+
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: var(--chip-h);
+  height: var(--chip-h);
+  padding: 0 clamp(3px, 7cqw, 6px);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: rgb(27 28 31 / 0.92);
+  color: var(--text);
+  font-size: clamp(11px, 17cqw, var(--text-sm));
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+  line-height: calc(var(--chip-h) - 2px);
+  text-align: center;
+}
+
+.markers {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  left: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0 6px 0 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: rgb(27 28 31 / 0.92);
+  color: var(--text);
+  font-size: clamp(10px, 15cqw, var(--text-xs));
+  line-height: 1.5;
+}
+
+.markerDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.markerName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.markerInitial {
+  display: none;
+}
+
+/* 牌太窄、名稱會被刪節號吃光時，只留色點和第一個字，狀態不只靠顏色 */
+@container (max-width: 56px) {
+  .marker {
+    gap: 2px;
+    padding: 0 3px 0 2px;
+  }
+
+  .markerDot {
+    width: 6px;
+    height: 6px;
+  }
+
+  .markerName {
+    display: none;
+  }
+
+  .markerInitial {
+    display: inline;
+  }
+}
+
+/* 手牌：停靠在牌墊外，牌多的時候往左疊，最右邊那張完整露出。
+   下方手牌是畫面上最大的牌，平常只露出上面一截，滑過、選取或用鍵盤移到時整張浮起。 */
+.hand {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-panel);
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.hand-bottom {
+  padding: var(--space-2) var(--space-3) 0;
+}
+
+.hand-top {
+  padding: var(--space-1) var(--space-3) var(--space-3);
+}
+
+.handCards {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: calc(var(--hand-w) * 88 / 63);
+}
+
+.hand-top .handCards {
+  min-height: calc(var(--hand-small-w) * 88 / 63);
+}
+
+.hand-bottom .handCards {
+  height: var(--hand-peek-h);
+  min-height: 0;
+}
+
+.hand-bottom .handSlot {
+  align-items: flex-start;
+}
+
+.handSlot {
+  display: flex;
+  flex: 0 1 calc(var(--hand-w) + var(--space-1));
+  min-width: 1rem;
+}
+
+.hand-top .handSlot {
+  flex-basis: calc(var(--hand-small-w) + var(--space-1));
+}
+
+.handSlot:last-child {
+  flex-shrink: 0;
+  flex-basis: auto;
+}
+
+.hand-bottom .card:hover,
+.hand-bottom .card:focus-visible,
+.hand-bottom .selected {
+  z-index: 3;
+  translate: 0 calc(var(--hand-peek-h) - var(--hand-w) * 88 / 63 - var(--space-2));
+}
+
+.hand-top .card:hover,
+.hand-top .card:focus-visible,
+.hand-top .selected {
+  z-index: 3;
+  translate: 0 8px;
+}
+
+.handEmpty {
+  align-self: center;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* 名牌 */
+.plate {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 1.75rem;
+  padding: 0 var(--space-2);
+}
+
+.plateName {
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+}
+
+.plateNote {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 挑選要疊上去的牌時的說明 */
+.banner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: calc(100% - var(--space-8));
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  translate: -50% -50%;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+  font-size: var(--text-sm);
+}
+
+/* 右側對戰紀錄 */
+.side {
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+}
+
+/* 平板：紀錄收成抽屜，撤回和結束回合搬到工具列 */
+@media (max-width: 72rem) {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .narrowOnly {
+    display: contents;
+  }
+
+  .side {
+    position: fixed;
+    top: 3rem;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    width: min(22rem, 90vw);
+    visibility: hidden;
+    translate: 100% 0;
+    box-shadow: var(--shadow-float);
+    transition:
+      translate var(--duration) var(--ease-out),
+      visibility 0s linear var(--duration);
+  }
+
+  .sideOpen {
+    visibility: visible;
+    translate: 0 0;
+    transition:
+      translate var(--duration) var(--ease-out),
+      visibility 0s;
+  }
+
+  .mode {
+    display: none;
+  }
+}
+
+/* 手機直放：工具列只留圖示，名稱給螢幕報讀；觸控用不到快捷鍵 */
+@media (max-width: 40rem) {
+  .toolLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .wideOnly {
+    display: none;
+  }
+
+  .toolbar {
+    gap: var(--space-1);
+    padding-left: var(--space-3);
+  }
+}
+
+@media (max-width: 26rem) {
+  .brand {
+    display: none;
+  }
+}

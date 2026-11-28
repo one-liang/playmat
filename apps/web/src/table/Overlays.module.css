@@ -1,0 +1,267 @@
+/* 查看或搜尋牌堆的面板 */
+.look {
+  position: absolute;
+  left: 50%;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(92%, 46rem);
+  max-height: 72%;
+  padding: var(--space-3);
+  translate: -50% 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+}
+
+.look-top {
+  top: var(--space-2);
+}
+
+.look-bottom {
+  bottom: var(--space-2);
+}
+
+.lookHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.lookTitle {
+  flex: 1;
+  min-width: 12rem;
+  font-size: var(--text-md);
+}
+
+.lookActions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.lookHint {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.lookCards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+/* 滑過卡片時的放大圖 */
+.preview {
+  position: fixed;
+  z-index: var(--z-menu);
+  padding: var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+  pointer-events: none;
+  animation: appear var(--duration-fast) var(--ease-out) 160ms both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.previewHint {
+  max-width: 16rem;
+}
+
+.previewImage {
+  width: 100%;
+}
+
+.previewName {
+  margin-top: var(--space-2);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+}
+
+.previewMarks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.previewCounter,
+.previewMarker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+  font-size: var(--text-xs);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.previewMeta,
+.previewTip {
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.previewHint .previewTip {
+  margin-top: 0;
+}
+
+/* 擲硬幣、擲骰子的結果 */
+.roll {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-3);
+  translate: -50% -50%;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+  animation: roll-in var(--duration) var(--ease-out) both;
+}
+
+@keyframes roll-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+.rollIcon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--text);
+}
+
+.roll-coin {
+  animation: coin-spin 420ms var(--ease-out) both;
+}
+
+@keyframes coin-spin {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(720deg);
+  }
+}
+
+.roll-die {
+  animation: die-tumble 420ms var(--ease-out) both;
+}
+
+@keyframes die-tumble {
+  from {
+    rotate: -240deg;
+    scale: 0.8;
+  }
+}
+
+.rollText {
+  display: flex;
+  flex-direction: column;
+}
+
+.rollTitle {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.rollResult {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+}
+
+.rollClose {
+  display: grid;
+  place-items: center;
+  align-self: flex-start;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.rollClose:hover {
+  background: var(--raised-hover);
+  color: var(--text);
+}
+
+.rollClose:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* 拖曳中跟著指標的牌 */
+.ghost {
+  position: fixed;
+  top: -9999px;
+  left: -9999px;
+  z-index: 300;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+.ghostFace {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-float);
+}
+
+.ghostTip {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  padding: 2px var(--space-2);
+  translate: -50% var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  color: var(--text);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roll,
+  .roll-coin,
+  .roll-die {
+    animation: none;
+  }
+
+  .preview {
+    animation-duration: 0s;
+  }
+}

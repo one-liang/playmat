@@ -7,6 +7,7 @@ import { fill } from './strings/format';
 import { zhTW } from './strings/zh-TW';
 import { DeckEditorPage } from './decks/DeckEditorPage';
 import { DeckListPage } from './decks/DeckListPage';
+import { SoloPage } from './table/SoloPage';
 import { ComponentGallery } from './ui/ComponentGallery';
 import { ToastProvider } from './ui/Toast';
 
@@ -40,6 +41,11 @@ function Home() {
           </a>
         </li>
         <li>
+          <a className={styles.link} href="#/play">
+            {zhTW.nav.play}
+          </a>
+        </li>
+        <li>
           <a className={styles.link} href="#/components">
             {zhTW.gallery.open}
           </a>
@@ -58,6 +64,8 @@ function Route({ hash }: { hash: string }) {
       return <CollectionPage />;
     case '#/decks':
       return <DeckListPage />;
+    case '#/play':
+      return <SoloPage />;
     case '#/components':
       return <ComponentGallery />;
     default:

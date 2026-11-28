@@ -1,0 +1,542 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-28T13:19:32.979Z",
+  "title": "Design System: playmat",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "介面底",
+        "canonical": "oklch(22.7% 0.006 271.1)",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#242528",
+          "#414245",
+          "#606165",
+          "#818286",
+          "#a3a5a9",
+          "#c7c9cd",
+          "#edeef3"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "面板灰",
+        "canonical": "oklch(26.8% 0.008 264.4)",
+        "tonalRamp": [
+          "#090b0f",
+          "#232529",
+          "#404246",
+          "#5f6166",
+          "#808287",
+          "#a2a5aa",
+          "#c6c9ce",
+          "#eceef4"
+        ]
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "浮起灰",
+        "canonical": "oklch(30.8% 0.010 260.7)",
+        "tonalRamp": [
+          "#090b0f",
+          "#22252a",
+          "#3f4247",
+          "#5e6167",
+          "#7f8288",
+          "#a1a5ab",
+          "#c5c9d0",
+          "#ebeff5"
+        ]
+      },
+      "raised-hover": {
+        "role": "neutral",
+        "displayName": "浮起灰（滑過）",
+        "canonical": "oklch(34.7% 0.012 258.4)",
+        "tonalRamp": [
+          "#080b10",
+          "#22252b",
+          "#3e4248",
+          "#5d6268",
+          "#7e838a",
+          "#a1a5ad",
+          "#c4c9d1",
+          "#eaeff7"
+        ]
+      },
+      "mat": {
+        "role": "neutral",
+        "displayName": "牌墊石板灰",
+        "canonical": "oklch(30.3% 0.013 253.0)",
+        "tonalRamp": [
+          "#070c11",
+          "#21262b",
+          "#3d4349",
+          "#5c6269",
+          "#7d838a",
+          "#9fa6ad",
+          "#c3cad2",
+          "#e9eff7"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "分隔線",
+        "canonical": "oklch(35.9% 0.011 264.4)",
+        "tonalRamp": [
+          "#090b10",
+          "#22252b",
+          "#3f4248",
+          "#5e6168",
+          "#7f8289",
+          "#a1a5ac",
+          "#c5c9d1",
+          "#ebeff6"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "強分隔線",
+        "canonical": "oklch(42.3% 0.013 261.8)",
+        "tonalRamp": [
+          "#080b11",
+          "#22252b",
+          "#3e4249",
+          "#5d6169",
+          "#7e838a",
+          "#a1a5ad",
+          "#c5c9d2",
+          "#eaeff7"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "主要文字",
+        "canonical": "oklch(94.6% 0.003 264.5)",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#242526",
+          "#414244",
+          "#606163",
+          "#818284",
+          "#a4a5a7",
+          "#c8c9cb",
+          "#edeef0"
+        ]
+      },
+      "text-muted": {
+        "role": "neutral",
+        "displayName": "次要文字",
+        "canonical": "oklch(72.7% 0.010 258.3)",
+        "tonalRamp": [
+          "#090b0f",
+          "#22252a",
+          "#3f4247",
+          "#5e6167",
+          "#7f8388",
+          "#a1a5ab",
+          "#c5c9d0",
+          "#eaeff5"
+        ]
+      },
+      "text-faint": {
+        "role": "neutral",
+        "displayName": "淡文字",
+        "canonical": "oklch(60.5% 0.013 259.8)",
+        "tonalRamp": [
+          "#080b11",
+          "#21252c",
+          "#3e4249",
+          "#5d6269",
+          "#7e838b",
+          "#a0a5ae",
+          "#c4c9d2",
+          "#e9eff8"
+        ]
+      },
+      "amber": {
+        "role": "primary",
+        "displayName": "暖琥珀黃",
+        "canonical": "oklch(80.6% 0.147 79.0)",
+        "tonalRamp": [
+          "#120900",
+          "#332100",
+          "#583c03",
+          "#805904",
+          "#aa7804",
+          "#d6980f",
+          "#fcbd49",
+          "#feeccf"
+        ]
+      },
+      "amber-hover": {
+        "role": "primary",
+        "displayName": "暖琥珀黃（滑過）",
+        "canonical": "oklch(84.6% 0.131 82.8)",
+        "tonalRamp": [
+          "#110a00",
+          "#322201",
+          "#563d01",
+          "#7d5b01",
+          "#a67a07",
+          "#cd9c32",
+          "#f3c15c",
+          "#ffecca"
+        ]
+      },
+      "amber-active": {
+        "role": "primary",
+        "displayName": "暖琥珀黃（按下）",
+        "canonical": "oklch(75.3% 0.143 77.9)",
+        "tonalRamp": [
+          "#130900",
+          "#332100",
+          "#593c01",
+          "#815800",
+          "#ab7700",
+          "#d5981f",
+          "#fcbc50",
+          "#ffeccf"
+        ]
+      },
+      "on-amber": {
+        "role": "primary",
+        "displayName": "琥珀黃上的字",
+        "canonical": "oklch(22.7% 0.006 271.1)",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#242528",
+          "#414245",
+          "#606165",
+          "#818286",
+          "#a3a5a9",
+          "#c7c9cd",
+          "#edeef3"
+        ]
+      },
+      "ok": {
+        "role": "status",
+        "displayName": "成功綠",
+        "canonical": "oklch(73.5% 0.136 159.3)",
+        "tonalRamp": [
+          "#000f06",
+          "#002e1a",
+          "#014f31",
+          "#02744a",
+          "#0e9a64",
+          "#47bf86",
+          "#70e4a9",
+          "#c3ffdc"
+        ]
+      },
+      "danger": {
+        "role": "status",
+        "displayName": "錯誤紅",
+        "canonical": "oklch(63.7% 0.183 26.7)",
+        "tonalRamp": [
+          "#1f0001",
+          "#4d0104",
+          "#80020b",
+          "#b21d1f",
+          "#da4942",
+          "#ff7368",
+          "#feb3aa",
+          "#ffe9e6"
+        ]
+      },
+      "danger-text": {
+        "role": "status",
+        "displayName": "錯誤紅（小字）",
+        "canonical": "oklch(71.6% 0.149 24.9)",
+        "tonalRamp": [
+          "#1f0001",
+          "#4d0006",
+          "#7f0613",
+          "#a53433",
+          "#cc5853",
+          "#f47c75",
+          "#feb3ac",
+          "#ffe9e6"
+        ]
+      },
+      "marker-violet": {
+        "role": "marker",
+        "displayName": "標記紫",
+        "canonical": "oklch(70.9% 0.159 293.5)",
+        "tonalRamp": [
+          "#0f002a",
+          "#2d0162",
+          "#4a258c",
+          "#6849b1",
+          "#896bd7",
+          "#ab8ffe",
+          "#cbbffe",
+          "#efecfe"
+        ]
+      },
+      "marker-orange": {
+        "role": "marker",
+        "displayName": "標記橘",
+        "canonical": "oklch(72.7% 0.153 52.8)",
+        "tonalRamp": [
+          "#170600",
+          "#3d1a00",
+          "#683001",
+          "#964800",
+          "#c76303",
+          "#ee863c",
+          "#ffb789",
+          "#feeade"
+        ]
+      },
+      "marker-blue": {
+        "role": "marker",
+        "displayName": "標記藍",
+        "canonical": "oklch(71.7% 0.136 249.5)",
+        "tonalRamp": [
+          "#000c1c",
+          "#002647",
+          "#024476",
+          "#0364aa",
+          "#3686d0",
+          "#5baaf6",
+          "#9fcefe",
+          "#e3f0ff"
+        ]
+      },
+      "marker-green": {
+        "role": "marker",
+        "displayName": "標記綠",
+        "canonical": "oklch(73.5% 0.136 159.3)",
+        "tonalRamp": [
+          "#000f06",
+          "#002e1a",
+          "#014f31",
+          "#02744a",
+          "#0e9a64",
+          "#47bf86",
+          "#70e4a9",
+          "#c3ffdc"
+        ]
+      },
+      "marker-pink": {
+        "role": "marker",
+        "displayName": "標記粉",
+        "canonical": "oklch(73.4% 0.148 348.8)",
+        "tonalRamp": [
+          "#1c000f",
+          "#47002e",
+          "#750c4e",
+          "#9a356f",
+          "#c15891",
+          "#e87bb4",
+          "#ffacd5",
+          "#fee7f2"
+        ]
+      },
+      "marker-gray": {
+        "role": "marker",
+        "displayName": "標記灰",
+        "canonical": "oklch(72.7% 0.010 258.3)",
+        "tonalRamp": [
+          "#090b0f",
+          "#22252a",
+          "#3f4247",
+          "#5e6167",
+          "#7f8388",
+          "#a1a5ab",
+          "#c5c9d0",
+          "#eaeff5"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "首頁的產品名稱。"
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "頁面標題、對局結果的勝負。"
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "工具列產品名、對話框與面板標題。"
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "介面預設字級：對戰紀錄、選單、表單。"
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "按鈕、欄位標籤、名牌標籤。"
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "隱藏資訊說明、標記名稱、快捷鍵提示。"
+      }
+    },
+    "shadows": [
+      {
+        "name": "float",
+        "value": "0 12px 32px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.35)",
+        "purpose": "只給浮出的選單、對話框、放大預覽、提示訊息。"
+      }
+    ],
+    "motion": [
+      {
+        "name": "duration-fast",
+        "value": "120ms",
+        "purpose": "滑過、按下、選取浮起等狀態變化；減少動態效果時為 0。"
+      },
+      {
+        "name": "duration",
+        "value": "200ms",
+        "purpose": "抽牌、移動、翻面、洗牌、擲硬幣、擲骰子；減少動態效果時為 0。"
+      },
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "所有過場的預設緩動。"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "drawer",
+        "value": "64rem",
+        "purpose": "以下對戰紀錄收成抽屜。"
+      },
+      {
+        "name": "icons",
+        "value": "40rem",
+        "purpose": "以下工具列只留圖示。"
+      },
+      {
+        "name": "compact",
+        "value": "26rem",
+        "purpose": "以下拿掉產品名。"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "每個畫面唯一的主要動作，例如結束回合；琥珀黃的三個用處之一。",
+      "html": "<button class=\"ds-btn-primary\">結束回合 <kbd class=\"ds-kbd\">E</kbd></button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:var(--control-height,2.25rem);padding:0 16px;border:1px solid transparent;border-radius:6px;font:inherit;font-size:0.875rem;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer;transition:background-color 120ms cubic-bezier(0.16,1,0.3,1),border-color 120ms cubic-bezier(0.16,1,0.3,1),color 120ms cubic-bezier(0.16,1,0.3,1);background:#f2b33d;color:#1b1c1f;}.ds-btn-primary:hover{background:#f6c45f;}.ds-btn-primary:active{background:#e0a22f;transform:translateY(1px);}.ds-btn-primary:focus-visible{outline:2px solid #ecedef;outline-offset:2px;}.ds-kbd{padding:0 4px;border:1px solid currentColor;border-radius:4px;font:inherit;font-size:0.75rem;font-weight:400;opacity:.7;}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "次要動作，例如撤回上一步；停用時去掉填色、淡文字、實線框。",
+      "html": "<div style=\"display:flex;gap:8px\"><button class=\"ds-btn-secondary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9 14 4 9l5-5\"/><path d=\"M4 9h10.5a5.5 5.5 0 0 1 0 11H11\"/></svg>撤回上一步</button><button class=\"ds-btn-secondary\" disabled><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9 14 4 9l5-5\"/><path d=\"M4 9h10.5a5.5 5.5 0 0 1 0 11H11\"/></svg>撤回上一步</button></div>",
+      "css": ".ds-btn-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:var(--control-height,2.25rem);padding:0 16px;border:1px solid transparent;border-radius:6px;font:inherit;font-size:0.875rem;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer;transition:background-color 120ms cubic-bezier(0.16,1,0.3,1),border-color 120ms cubic-bezier(0.16,1,0.3,1),color 120ms cubic-bezier(0.16,1,0.3,1);background:#2d3035;border-color:#3a3d43;color:#ecedef;}.ds-btn-secondary:hover:not(:disabled){background:#363a40;border-color:#4a4e55;}.ds-btn-secondary:focus-visible{outline:2px solid #ecedef;outline-offset:2px;}.ds-btn-secondary:disabled{background:transparent;border-color:#4a4e55;color:#7d828a;cursor:not-allowed;}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "工具列上的工具，例如擲硬幣、擲骰子；滑過才出現底色。",
+      "html": "<button class=\"ds-btn-ghost\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"6\"/><path d=\"M18.09 10.37A6 6 0 1 1 10.34 18\"/></svg>擲硬幣</button>",
+      "css": ".ds-btn-ghost{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:var(--control-height,2.25rem);padding:0 16px;border:1px solid transparent;border-radius:6px;font:inherit;font-size:0.875rem;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer;transition:background-color 120ms cubic-bezier(0.16,1,0.3,1),border-color 120ms cubic-bezier(0.16,1,0.3,1),color 120ms cubic-bezier(0.16,1,0.3,1);height:1.75rem;padding:0 12px;gap:4px;font-size:0.8125rem;background:transparent;color:#a3a7ad;}.ds-btn-ghost:hover{background:#2d3035;color:#ecedef;}.ds-btn-ghost:focus-visible{outline:2px solid #ecedef;outline-offset:2px;}"
+    },
+    {
+      "name": "Nameplate Chips",
+      "kind": "chip",
+      "refersTo": "chip-turn",
+      "description": "名牌上的手牌張數標籤和琥珀黃的目前回合標籤。",
+      "html": "<div class=\"ds-plate\"><strong>阿哲</strong><span class=\"ds-chip ds-chip-count\">手牌 5</span><span class=\"ds-chip ds-chip-turn\">目前回合</span><span class=\"ds-note\">只有阿哲看得到內容</span></div>",
+      "css": ".ds-plate{display:flex;align-items:center;gap:8px;color:#ecedef;font-size:0.875rem;}.ds-chip{display:inline-flex;align-items:center;height:1.5rem;padding:0 8px;border:1px solid #3a3d43;border-radius:999px;background:#2d3035;font-size:0.8125rem;line-height:1;white-space:nowrap;}.ds-chip-count{background:#1b1c1f;border-color:#4a4e55;font-weight:600;font-variant-numeric:tabular-nums;}.ds-chip-turn{background:#f2b33d;border-color:#f2b33d;color:#1b1c1f;font-weight:600;}.ds-note{color:#a3a7ad;font-size:0.75rem;}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "暱稱、搜尋等輸入框；標籤在上方，焦點用淺色外框。",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">暱稱</span><input class=\"ds-input\" value=\"阿哲\" /></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:4px;width:16rem;}.ds-field-label{color:#a3a7ad;font-size:0.8125rem;font-weight:600;}.ds-input{height:2.25rem;padding:0 12px;border:1px solid #3a3d43;border-radius:6px;background:#1b1c1f;color:#ecedef;font:inherit;font-size:0.875rem;transition:border-color 120ms cubic-bezier(0.16,1,0.3,1);}.ds-input:hover{border-color:#4a4e55;}.ds-input:focus-visible{border-color:#a3a7ad;outline:2px solid #ecedef;outline-offset:1px;}"
+    },
+    {
+      "name": "Toolbar",
+      "kind": "nav",
+      "refersTo": "panel",
+      "description": "牌桌上方 48px 工具列：左邊名稱、正中間回合數、右邊工具。",
+      "html": "<header class=\"ds-toolbar\"><div class=\"ds-lead\"><span class=\"ds-brand\">playmat</span><span class=\"ds-mode\">單人牌桌</span></div><span class=\"ds-turn\">第 3 回合</span><div class=\"ds-tools\"><button class=\"ds-tool\">擲硬幣</button><button class=\"ds-tool\">擲骰子</button></div></header>",
+      "css": ".ds-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(max-content,1fr);align-items:center;gap:12px;height:3rem;padding:0 8px 0 16px;border-bottom:1px solid #3a3d43;background:#24262a;color:#ecedef;}.ds-lead{display:flex;align-items:center;gap:12px;min-width:0;}.ds-brand{font-size:1rem;font-weight:600;}.ds-mode{padding-left:12px;border-left:1px solid #3a3d43;color:#a3a7ad;font-size:0.8125rem;}.ds-turn{font-size:0.875rem;font-weight:600;font-variant-numeric:tabular-nums;}.ds-tools{display:flex;justify-self:end;gap:4px;}.ds-tool{height:1.75rem;padding:0 12px;border:0;border-radius:6px;background:transparent;color:#a3a7ad;font:inherit;font-size:0.8125rem;font-weight:600;cursor:pointer;}.ds-tool:hover{background:#2d3035;color:#ecedef;}.ds-tool:focus-visible{outline:2px solid #ecedef;outline-offset:2px;}"
+    },
+    {
+      "name": "Zone",
+      "kind": "card",
+      "refersTo": "mat",
+      "description": "牌墊上的區域：虛線框代表可以放牌，左上角名稱按鈕開區域選單，下面一行寫隱藏資訊。",
+      "html": "<div class=\"ds-mat\"><section class=\"ds-zone\"><header class=\"ds-zone-head\"><button class=\"ds-zone-name\">牌庫<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"/></svg></button><span class=\"ds-zone-count\">15</span></header><div class=\"ds-pile\"></div><p class=\"ds-zone-note\">背面朝上，沒有人看得到</p></section><section class=\"ds-zone ds-zone-over\"><header class=\"ds-zone-head\"><button class=\"ds-zone-name\">自由區<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"/></svg></button><span class=\"ds-zone-count\">2</span></header><p class=\"ds-zone-note\">拖曳時亮起</p></section></div>",
+      "css": ".ds-mat{display:flex;gap:8px;padding:8px;border-radius:8px;background:#2a2f35;}.ds-zone{display:flex;flex-direction:column;align-items:center;gap:4px;width:10rem;padding:2px 8px 4px;border:1px dashed #4a4e55;border-radius:8px;color:#ecedef;}.ds-zone-over{border-style:solid;border-color:#ecedef;background:rgb(236 237 239 / 0.1);}.ds-zone-head{display:flex;align-self:stretch;align-items:center;gap:6px;}.ds-zone-name{display:inline-flex;align-items:center;gap:2px;padding:0 2px;border:0;border-radius:4px;background:none;color:#a3a7ad;font:inherit;font-size:0.8125rem;font-weight:600;cursor:pointer;}.ds-zone-name:hover{background:#363a40;color:#ecedef;}.ds-zone-name:focus-visible{outline:2px solid #ecedef;outline-offset:1px;}.ds-zone-count{color:#a3a7ad;font-size:0.8125rem;font-variant-numeric:tabular-nums;}.ds-pile{width:56px;aspect-ratio:63/88;border-radius:6px;background:repeating-linear-gradient(45deg,#3d4550 0 6px,#4b5460 6px 12px);box-shadow:2px 2px 0 -1px #2a2f35,3px 3px 0 -1px #4a4e55;outline:3px solid #7a8492;outline-offset:-5px;}.ds-zone-note{margin:0;color:#a3a7ad;font-size:0.75rem;}"
+    },
+    {
+      "name": "Table Card",
+      "kind": "custom",
+      "refersTo": "mat",
+      "description": "牌桌上的牌：選取是琥珀黃外框，計數器和標記是深色膠囊。",
+      "html": "<div style=\"display:flex;gap:24px;padding:16px;background:#2a2f35;border-radius:8px\"><button class=\"ds-card\"><span class=\"ds-art\"></span><span class=\"ds-counter\">3</span><span class=\"ds-marker\"><i style=\"background:#a78bfa\"></i>中毒</span></button><button class=\"ds-card ds-card-selected\"><span class=\"ds-art\" style=\"background:#239b56\"></span></button></div>",
+      "css": ".ds-card{position:relative;display:block;width:90px;aspect-ratio:63/88;padding:6px;border:0;border-radius:6px;background:#f4f1e8;cursor:grab;}.ds-art{display:block;height:45%;border-radius:2px;background:#2e86c1;}.ds-card:focus-visible{outline:2px solid #ecedef;outline-offset:2px;}.ds-card-selected,.ds-card-selected:focus-visible{outline:2px solid #f2b33d;outline-offset:2px;}.ds-counter{position:absolute;top:4px;right:4px;min-width:1.5rem;height:1.5rem;padding:0 6px;border:1px solid #4a4e55;border-radius:999px;background:rgb(27 28 31 / 0.92);color:#ecedef;font-size:0.8125rem;font-weight:600;font-variant-numeric:tabular-nums;line-height:calc(1.5rem - 2px);}.ds-marker{position:absolute;left:4px;bottom:4px;display:inline-flex;align-items:center;gap:4px;padding:0 6px 0 4px;border:1px solid #4a4e55;border-radius:999px;background:rgb(27 28 31 / 0.92);color:#ecedef;font-size:0.75rem;line-height:1.5;}.ds-marker i{width:8px;height:8px;border-radius:50%;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "牌桌讓位給牌",
+    "overview": "playmat 是一張安靜的深灰牌桌。介面像店裡那張用了很久的好桌子：平、穩、不搶戲，所有顏色和形狀都退到後面，讓玩家自己匯入的卡圖站到前面。熟手要的是快：每個操作都有快捷鍵、右鍵選單和拖放；新手要的是不迷路：每個區域都寫著名稱和張數，隱藏資訊用一行字說清楚誰看得到。\n\n密度是操作型工具的密度：小字級、緊湊的間距、標準的控制項，沒有裝飾性的插畫或大標題。深度只靠明暗分層，牌墊是一塊純色深石板，不做絨布、木紋或玻璃。唯一的彩度來自暖琥珀黃，而且只出現在三個地方，所以一眼就能找到「現在輪到誰、我選了什麼、下一步按哪裡」。\n\n確認過不要的方向：後台管理系統的冷表格、照片質感的木紋或綠絨布、任何現有卡牌遊戲的配色和卡框、emoji、霓虹發光、毛玻璃。",
+    "keyCharacteristics": [
+      "深灰明暗分層，牌墊是獨立的一層石板灰。",
+      "唯一的強調色是暖琥珀黃，只用在目前回合、目前選取、主要按鈕。",
+      "牌是畫面上最大、最亮的東西；下方手牌最大。",
+      "狀態不只靠顏色：選取有外框、停用降低對比、隱藏資訊有文字說明。",
+      "只有浮出的選單、對話框、放大預覽有陰影。",
+      "動畫只做功能性的短動作（約 0.2 秒），系統開啟減少動態效果時全部關閉。"
+    ],
+    "rules": [
+      {
+        "name": "The Three Places Rule",
+        "body": "琥珀黃只出現在三個地方：目前回合、目前選取、主要按鈕。計數器、標記、連結、圖示、焦點外框一律不用黃色。",
+        "section": "colors"
+      },
+      {
+        "name": "The Neutral Focus Rule",
+        "body": "鍵盤焦點外框用淺色的主要文字色（2px 實線），不佔用強調色，所以「焦點」和「選取」永遠分得開。",
+        "section": "colors"
+      },
+      {
+        "name": "The Fixed Ladder Rule",
+        "body": "整個介面只用一套固定字級階梯（0.75、0.8125、0.875、1、1.125、1.375、1.75rem，約 1.125 倍）。牌上的計數器和標記是唯一的例外：跟著牌的寬度縮放，但有上下限。",
+        "section": "typography"
+      },
+      {
+        "name": "The Chinese Text Rule",
+        "body": "介面文字只有繁體中文，用全形標點，不用「．」「・」「·」當分隔，中文和英數字之間加半形空白，不用 emoji。所有介面文字集中在一個字串檔，由測試檢查。",
+        "section": "typography"
+      },
+      {
+        "name": "The Float-Only Shadow Rule",
+        "body": "只有浮出來、蓋在別的東西上面的元素有陰影。面板、牌墊、牌、按鈕都是平的。",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do 把琥珀黃（#f2b33d）限制在目前回合、目前選取、主要按鈕三個地方。",
+      "Do 讓牌當畫面上最大、最亮的東西：牌的尺寸由版面算出，下方手牌最大。",
+      "Do 用明暗分層表示深度：介面底、面板、浮起元素、牌墊各一層，分隔用 1px 線。",
+      "Do 每個狀態都配上顏色以外的線索：選取外框、停用降低對比、隱藏資訊的一行說明、窄牌上的標記首字。",
+      "Do 數字一律用等寬數字，字級只用固定階梯。",
+      "Do 每個動畫都在 0.2 秒左右，並在減少動態效果時關閉。"
+    ],
+    "donts": [
+      "Don't 在計數器、標記、連結、圖示或焦點外框上用黃色。",
+      "Don't 用照片質感的木紋、綠色絨布、霓虹發光或毛玻璃。",
+      "Don't 沿用任何現有卡牌遊戲或遊戲 logo 的配色、卡框和介面風格。",
+      "Don't 在牌桌上用虛線表示停用或裝飾；虛線只代表可以放牌的區域。",
+      "Don't 給靜止的面板、牌墊、牌或按鈕加陰影。",
+      "Don't 在介面文字裡用 emoji，或用「．」「・」「·」當分隔。"
+    ]
+  }
+}
