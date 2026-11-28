@@ -1,0 +1,68 @@
+name: S1 平台限制實測
+
+# 部署實驗用 Worker、跑量測、刪掉 Worker。說明見 spikes/s1-platform-limits/README.md。
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feature/s1-*']
+    paths: ['spikes/s1-platform-limits/**', '.github/workflows/spike-s1.yml']
+
+concurrency:
+  group: spike-s1
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    name: 部署實驗用 Worker 並量測
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    defaults:
+      run:
+        working-directory: spikes/s1-platform-limits
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: 部署實驗用 Worker
+        id: deploy
+        run: |
+          pnpm exec wrangler deploy 2>&1 | tee deploy.log
+          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          if [ -z "$url" ]; then echo "::error::部署紀錄裡找不到 workers.dev 網址"; exit 1; fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: 開始記錄 tail
+        run: |
+          nohup pnpm exec wrangler tail playmat-spike-s1 --format json > tail.jsonl 2> tail.err &
+          echo $! > tail.pid
+          sleep 15
+      - name: 量測
+        run: node scripts/measure.mjs "${{ steps.deploy.outputs.url }}" results.json
+      - name: 整理結果
+        if: always() && steps.deploy.outcome == 'success'
+        run: |
+          sleep 10
+          kill "$(cat tail.pid)" || true
+          pkill -f 'wrangler tail' || true
+          node scripts/summarize.mjs results.json tail.jsonl > summary.md
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          cat summary.md
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.deploy.outcome == 'success'
+        with:
+          name: s1-results
+          path: |
+            spikes/s1-platform-limits/results.json
+            spikes/s1-platform-limits/summary.md
+            spikes/s1-platform-limits/tail.jsonl
+            spikes/s1-platform-limits/tail.err
+          retention-days: 30
+      - name: 刪除實驗用 Worker
+        if: always() && steps.deploy.outcome != 'skipped'
+        run: pnpm exec wrangler delete --force

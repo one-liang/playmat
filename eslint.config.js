@@ -13,7 +13,7 @@ export default defineConfig([
     '**/.wrangler/',
     '**/playwright-report/',
     '**/test-results/',
-    'apps/worker/worker-configuration.d.ts',
+    '**/worker-configuration.d.ts',
     '.claude/',
     '.impeccable/',
   ]),

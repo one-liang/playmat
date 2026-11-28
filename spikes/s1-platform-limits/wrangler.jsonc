@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // S1 的實驗用 Worker，只在量測時由 .github/workflows/spike-s1.yml 部署，量完就刪除。見 README.md。
+  "name": "playmat-spike-s1",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [{ "name": "PROBES", "class_name": "Probe" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Probe"] }],
+}

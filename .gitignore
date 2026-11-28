@@ -8,7 +8,7 @@ node_modules/
 dist/
 coverage/
 .wrangler/
-apps/worker/worker-configuration.d.ts
+**/worker-configuration.d.ts
 playwright-report/
 test-results/
 *.tsbuildinfo
