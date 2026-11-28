@@ -1,8 +1,9 @@
-import { seesCard } from './projection';
+import { canUndo, seesCard } from './rules';
 import { newInstanceId, shuffled, type Rng } from './rng';
 import type {
   ApplyResult,
   Card,
+  GameResult,
   CardRef,
   Face,
   InstanceId,
@@ -14,8 +15,10 @@ import type {
   Operation,
   Rotation,
   Seat,
+  SetupStep,
   TableState,
   Target,
+  UndoSnapshot,
   ZoneDef,
   ZoneState,
 } from './types';
@@ -524,7 +527,80 @@ function endTurn(t: Table, actor: Seat): Outcome {
   return { event: { type: 'endTurn', turn: t.state.turn.number, next }, undoable: true };
 }
 
-function run(t: Table, actor: Seat, op: Operation): Outcome {
+function deal(t: Table, actor: Seat, count: number, zoneId: string, faceOpt?: Face): Outcome {
+  if (!isPositiveInt(count) || zoneId === t.deckZoneId) fail('invalid');
+  const def = t.zoneDef(zoneId);
+  const zone = t.zone(actor, zoneId);
+  if (zone.kind === 'hand' && faceOpt !== undefined && faceOpt !== 'owner') fail('hand-face-fixed');
+  const face: Face = zone.kind === 'hand' ? 'owner' : (faceOpt ?? def.face);
+  const emptySlots =
+    zone.kind === 'slots' ? zone.slots.flatMap((c, i) => (c === null ? [i] : [])) : [];
+  if (zone.kind === 'slots' && emptySlots.length < count) fail('no-room');
+  const deck = t.pile(actor, t.deckZoneId);
+  if (deck.cards.length < count) fail('not-enough-cards');
+
+  const dealt = deck.cards.splice(0, count);
+  const before = dealt.map((id) => t.seers(id));
+  dealt.forEach((id, i) => {
+    t.card(id).face = face;
+    if (zone.kind === 'pile') zone.cards.unshift(id);
+    else if (zone.kind === 'hand') zone.cards.push(id);
+    else if (zone.kind === 'slots') zone.slots[emptySlots[i]!] = id;
+    else zone.cards.push({ id, x: (i + 1) / (count + 1), y: 0.5 });
+  });
+  return {
+    event: {
+      type: 'deal',
+      zone: zoneId,
+      face,
+      cards: dealt.map((id, i) => t.logCard(id, before[i]!)),
+    },
+    undoable: !actorLearned(t, actor, dealt, before),
+  };
+}
+
+function undo(t: Table, actor: Seat): Outcome {
+  if (!canUndo(t.state, actor)) fail('cannot-undo');
+  const { seq, players, cards, turn, looking, claim } = t.state.undo!;
+  Object.assign(t.state, { players, cards, turn, looking, claim });
+  return { event: { type: 'undo', seq }, undoable: false };
+}
+
+const other = (seat: Seat): Seat => (seat === 0 ? 1 : 0);
+
+function concede(t: Table, actor: Seat): Outcome {
+  const result: GameResult = { winner: other(actor), reason: 'concede' };
+  t.state.result = result;
+  t.state.claim = null;
+  return { event: { type: 'concede', result }, undoable: false };
+}
+
+function claimWin(t: Table, actor: Seat): Outcome {
+  if (t.state.claim) fail('claim-pending');
+  t.state.claim = { by: actor };
+  return { event: { type: 'claimWin' }, undoable: true };
+}
+
+function answerClaim(t: Table, actor: Seat, accept: boolean): Outcome {
+  const claim = t.state.claim;
+  if (!claim || claim.by === actor) fail('no-claim');
+  const result: GameResult | null = accept === true ? { winner: claim.by, reason: 'claim' } : null;
+  t.state.claim = null;
+  t.state.result = result;
+  return { event: { type: 'answerClaim', accept: accept === true, result }, undoable: false };
+}
+
+function forfeitOp(t: Table, actor: Seat): Outcome {
+  const result: GameResult = { winner: other(actor), reason: 'forfeit' };
+  t.state.result = result;
+  t.state.claim = null;
+  return { event: { type: 'forfeit', result }, undoable: false };
+}
+
+/** 伺服器代替玩家執行的操作，玩家不能自己送出。 */
+type SystemOperation = { type: 'forfeit' };
+
+function run(t: Table, actor: Seat, op: Operation | SystemOperation): Outcome {
   switch (op.type) {
     case 'draw':
       return draw(t, actor, op.count);
@@ -563,24 +639,102 @@ function run(t: Table, actor: Seat, op: Operation): Outcome {
       return mulligan(t, actor);
     case 'endTurn':
       return endTurn(t, actor);
+    case 'deal':
+      return deal(t, actor, op.count, op.zone, op.face);
+    case 'undo':
+      return undo(t, actor);
+    case 'concede':
+      return concede(t, actor);
+    case 'claimWin':
+      return claimWin(t, actor);
+    case 'answerClaim':
+      return answerClaim(t, actor, op.accept);
+    case 'forfeit':
+      return forfeitOp(t, actor);
     default:
       return fail('invalid');
   }
 }
 
-/**
- * 套用一位玩家的操作。成功時回傳新的牌桌和這筆紀錄，原本的牌桌不變；
- * 失敗時回傳原因，什麼都不改。
- */
-export function apply(state: TableState, actor: Seat, op: Operation, rng: Rng): ApplyResult {
+function snapshotOf(state: TableState, seq: number): UndoSnapshot {
+  const { players, cards, turn, looking, claim } = state;
+  return JSON.parse(JSON.stringify({ seq, players, cards, turn, looking, claim })) as UndoSnapshot;
+}
+
+function applyAny(
+  state: TableState,
+  actor: Seat,
+  op: Operation | SystemOperation,
+  rng: Rng,
+): ApplyResult {
+  if (state.result) return { ok: false, error: { code: 'game-over' } };
   const draft = JSON.parse(JSON.stringify(state)) as TableState;
   try {
     const { event, undoable } = run(new Table(draft, rng), actor, op);
     const entry = { seq: draft.log.length + 1, actor, event, undoable };
     draft.log.push(entry);
+    draft.undo = undoable ? snapshotOf(state, entry.seq) : null;
     return { ok: true, state: draft, entry: JSON.parse(JSON.stringify(entry)) };
   } catch (e) {
     if (e instanceof OpFailure) return { ok: false, error: { code: e.code } };
     throw e;
   }
+}
+
+/**
+ * 套用一位玩家的操作。成功時回傳新的牌桌和這筆紀錄，原本的牌桌不變；
+ * 失敗時回傳原因，什麼都不改。對局結束後一律拒絕。
+ */
+export function apply(state: TableState, actor: Seat, op: Operation, rng: Rng): ApplyResult {
+  return applyAny(state, actor, op, rng);
+}
+
+const NO_RNG: Rng = {
+  int() {
+    throw new Error('這個操作不該用到亂數');
+  },
+};
+
+/** 斷線超過時限：由伺服器代替這位玩家棄權，視同認輸。 */
+export function forfeit(state: TableState, seat: Seat): ApplyResult {
+  return applyAny(state, seat, { type: 'forfeit' }, NO_RNG);
+}
+
+export type SetupResult =
+  { ok: true; state: TableState } | { ok: false; error: { code: OpErrorCode } };
+
+function stepOp(step: SetupStep, deckZoneId: string): Operation {
+  switch (step.kind) {
+    case 'shuffle':
+      return { type: 'shuffle', zone: deckZoneId };
+    case 'draw':
+      return { type: 'draw', count: step.count };
+    case 'deal':
+      return { type: 'deal', count: step.count, zone: step.zoneId, face: step.face };
+  }
+}
+
+/**
+ * 執行開局程序：依設定檔的步驟，每一步先攻方先做、後攻方再做。
+ * 開局程序的紀錄都不能撤回。任何一步失敗就回傳原因，牌桌不變。
+ */
+export function runSetup(state: TableState, rng: Rng, first: Seat): SetupResult {
+  let current: TableState = { ...state, turn: { number: 1, active: first } };
+  for (const step of state.profile.setup) {
+    for (const seat of [first, other(first)]) {
+      const result = apply(current, seat, stepOp(step, state.profile.layout.deckZoneId), rng);
+      if (!result.ok) return result;
+      current = result.state;
+    }
+  }
+  const setupFrom = state.log.length;
+  current.log.forEach((entry, i) => {
+    if (i >= setupFrom) entry.undoable = false;
+  });
+  return { ok: true, state: { ...current, undo: null } };
+}
+
+/** 房間比分：勝方加一。 */
+export function addWin(score: readonly [number, number], winner: Seat): [number, number] {
+  return winner === 0 ? [score[0] + 1, score[1]] : [score[0], score[1] + 1];
 }

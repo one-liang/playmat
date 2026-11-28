@@ -18,7 +18,7 @@ const zones: Pick<ZoneDef, 'id' | 'kind' | 'name' | 'face'>[] = [
   { id: 'row', kind: 'slots', name: '格位區', face: 'both' },
 ];
 
-const ctx: LogContext = { viewer: 0, names: ['小安', '阿博'], zones };
+const ctx: LogContext = { viewer: 0, names: ['小安', '阿博'], zones, deckZoneId: 'deck' };
 
 function card(name: string, owner: Seat = 0): LogCardView {
   return { hidden: false, id: `id-${name}`, owner, cardId: `img-${name}`, name };
@@ -303,5 +303,36 @@ describe('紀錄文字：計數器、標記、隨機與回合', () => {
   it('結束回合', () => {
     expect(text(0, { type: 'endTurn', turn: 2, next: 1 })).toBe('你結束回合，換阿博（第 2 回合）');
     expect(text(1, { type: 'endTurn', turn: 3, next: 0 })).toBe('阿博結束回合，換你（第 3 回合）');
+  });
+});
+
+describe('紀錄文字：開局、撤回、對局結束', () => {
+  it('從牌庫拿牌放到區域', () => {
+    expect(
+      text(0, { type: 'deal', zone: 'field', face: 'both', cards: [card('火焰'), card('流水')] }),
+    ).toBe('你從牌庫拿了 2 張牌放到自由區：火焰、流水');
+    expect(text(1, { type: 'deal', zone: 'row', face: 'none', cards: [hidden(1)] })).toBe(
+      '阿博從牌庫拿了 1 張牌放到格位區（背面朝上）',
+    );
+  });
+
+  it('撤回', () => {
+    expect(text(1, { type: 'undo', seq: 4 })).toBe('阿博撤回了上一個操作');
+  });
+
+  it('認輸、宣告獲勝、棄權', () => {
+    expect(text(0, { type: 'concede', result: { winner: 1, reason: 'concede' } })).toBe(
+      '你認輸了，阿博獲勝',
+    );
+    expect(text(0, { type: 'claimWin' })).toBe('你宣告獲勝，等待阿博回覆');
+    expect(
+      text(1, { type: 'answerClaim', accept: true, result: { winner: 0, reason: 'claim' } }),
+    ).toBe('阿博同意了，你獲勝');
+    expect(text(1, { type: 'answerClaim', accept: false, result: null })).toBe(
+      '阿博不同意，對局繼續',
+    );
+    expect(text(1, { type: 'forfeit', result: { winner: 0, reason: 'forfeit' } })).toBe(
+      '阿博斷線超過時限，視同認輸，你獲勝',
+    );
   });
 });

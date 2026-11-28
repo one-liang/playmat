@@ -14,6 +14,7 @@ export interface LogContext {
   viewer: Seat | null;
   names: readonly [string, string];
   zones: readonly Pick<ZoneDef, 'id' | 'kind' | 'name' | 'face'>[];
+  deckZoneId: string;
 }
 
 type Value = string | number | Segment[];
@@ -190,6 +191,33 @@ function eventSegments(entry: LogEntryView, ctx: LogContext): Segment[] {
     }
     case 'endTurn':
       return fill(s.endTurn, { actor, next: who(e.next, ctx), n: e.turn });
+    case 'deal': {
+      const visible = e.cards.filter((c) => !c.hidden);
+      const values = {
+        actor,
+        deck: zoneDef(ctx.deckZoneId, ctx)?.name ?? ctx.deckZoneId,
+        n: e.cards.length,
+        zone: zoneDef(e.zone, ctx)?.name ?? e.zone,
+      };
+      return [
+        ...(visible.length > 0
+          ? fill(s.dealList, { ...values, cards: cardList(visible) })
+          : fill(s.deal, values)),
+        ...faceNote(e.face, e.zone, entry.actor, ctx),
+      ];
+    }
+    case 'undo':
+      return fill(s.undo, { actor });
+    case 'concede':
+      return fill(s.concede, { actor, winner: who(e.result.winner, ctx) });
+    case 'claimWin':
+      return fill(s.claimWin, { actor, opponent: who(entry.actor === 0 ? 1 : 0, ctx) });
+    case 'answerClaim':
+      return e.result
+        ? fill(s.claimAccepted, { actor, winner: who(e.result.winner, ctx) })
+        : fill(s.claimDeclined, { actor });
+    case 'forfeit':
+      return fill(s.forfeit, { actor, winner: who(e.result.winner, ctx) });
   }
 }
 

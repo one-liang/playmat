@@ -142,6 +142,28 @@ export interface TableState {
   log: LogEntry[];
   /** 每位玩家正在查看的牌堆和看到的牌，沒有在查看時是 null。 */
   looking: [LookState | null, LookState | null];
+  /** 最新一筆紀錄如果可以撤回，這裡存著那筆操作之前的狀態。 */
+  undo: UndoSnapshot | null;
+  /** 等待對手回覆的宣告獲勝。 */
+  claim: { by: Seat } | null;
+  /** 對局結果；還沒分出結果時是 null。 */
+  result: GameResult | null;
+}
+
+/** 撤回用的快照：某筆操作之前，紀錄以外的整個牌桌。 */
+export interface UndoSnapshot {
+  seq: number;
+  players: [PlayerState, PlayerState];
+  cards: Record<InstanceId, Card>;
+  turn: TurnState;
+  looking: [LookState | null, LookState | null];
+  claim: { by: Seat } | null;
+}
+
+/** 對局結果：認輸、宣告獲勝經對手同意、斷線超時棄權。 */
+export interface GameResult {
+  winner: Seat;
+  reason: 'concede' | 'claim' | 'forfeit';
 }
 
 /** 正在查看的牌堆：這些牌在查看期間對擁有者投影成看得到。 */
@@ -194,7 +216,14 @@ export type Operation =
   | { type: 'stopLooking' }
   /** 重抽：手牌全部洗回牌庫，再抽回同樣張數。 */
   | { type: 'mulligan' }
-  | { type: 'endTurn' };
+  | { type: 'endTurn' }
+  /** 從牌庫最上面拿 count 張，以指定的牌面狀態放到指定區域（開局程序也用這個）。 */
+  | { type: 'deal'; count: number; zone: string; face?: Face }
+  /** 撤回自己的上一個操作。 */
+  | { type: 'undo' }
+  | { type: 'concede' }
+  | { type: 'claimWin' }
+  | { type: 'answerClaim'; accept: boolean };
 
 /** 操作被拒絕的原因。介面依 code 顯示對應的說明文字。 */
 export type OpErrorCode =
@@ -211,7 +240,12 @@ export type OpErrorCode =
   | 'not-on-field'
   | 'empty-hand'
   | 'not-your-turn'
-  | 'not-looking';
+  | 'not-looking'
+  | 'no-room'
+  | 'cannot-undo'
+  | 'game-over'
+  | 'no-claim'
+  | 'claim-pending';
 
 export interface OpError {
   code: OpErrorCode;
@@ -262,7 +296,14 @@ export type LogEvent<C> =
   | { type: 'look'; zone: string; count: number; all: boolean; cards: C[] }
   | { type: 'stopLooking'; zone: string }
   | { type: 'mulligan'; count: number; cards: C[] }
-  | { type: 'endTurn'; turn: number; next: Seat };
+  | { type: 'endTurn'; turn: number; next: Seat }
+  | { type: 'deal'; zone: string; face: Face; cards: C[] }
+  /** 撤回了第 seq 筆紀錄。 */
+  | { type: 'undo'; seq: number }
+  | { type: 'concede'; result: GameResult }
+  | { type: 'claimWin' }
+  | { type: 'answerClaim'; accept: boolean; result: GameResult | null }
+  | { type: 'forfeit'; result: GameResult };
 
 export interface LogEntry {
   seq: number;
@@ -336,4 +377,8 @@ export interface PlayerView {
   players: [PlayerSideView, PlayerSideView];
   turn: TurnState;
   log: LogEntryView[];
+  /** 這位玩家現在能不能撤回最新一筆紀錄。 */
+  canUndo: boolean;
+  claim: { by: Seat } | null;
+  result: GameResult | null;
 }
