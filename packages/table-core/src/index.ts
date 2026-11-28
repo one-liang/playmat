@@ -13,4 +13,5 @@ export { validateLayout, type LayoutProblem } from './profile';
 export { projectEntry, projectFor } from './projection';
 export { canSee, canUndo, seesCard } from './rules';
 export { addWin, apply, forfeit, runSetup, type SetupResult } from './operations';
+export { checkDeck, type DeckCheck, type DeckCheckEntry, type NameCount } from './deck';
 export { deserialize, serialize } from './snapshot';

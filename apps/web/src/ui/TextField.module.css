@@ -88,3 +88,21 @@
   color: var(--danger-text);
   font-size: var(--text-xs);
 }
+
+.select {
+  padding-right: calc(var(--space-3) + 16px + var(--space-2));
+  appearance: none;
+  cursor: pointer;
+}
+
+.select option {
+  background: var(--panel);
+  color: var(--text);
+}
+
+.chevron {
+  position: absolute;
+  right: var(--space-3);
+  color: var(--text-muted);
+  pointer-events: none;
+}

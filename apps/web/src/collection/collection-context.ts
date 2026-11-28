@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { ImportSummary } from './import';
-import type { CardPatch, CardRecord } from './types';
+import type { CardPatch, CardRecord, DeckRecord } from './types';
 
 export interface ImportProgress {
   done: number;
@@ -10,11 +10,18 @@ export interface ImportProgress {
 export interface CollectionValue {
   status: 'loading' | 'ready' | 'error';
   cards: CardRecord[];
+  decks: DeckRecord[];
   importing: ImportProgress | null;
   importFiles: (files: File[]) => Promise<ImportSummary | null>;
   stopImport: () => void;
   updateCard: (id: string, patch: CardPatch) => Promise<CardRecord>;
   deleteCard: (id: string) => Promise<void>;
+  createDeck: (init: Pick<DeckRecord, 'name' | 'profileId'>) => Promise<DeckRecord>;
+  /** 存檔牌組；畫面先更新，再寫進資料庫。 */
+  saveDeck: (deck: DeckRecord) => Promise<DeckRecord>;
+  deleteDeck: (id: string) => Promise<void>;
+  /** 換成自訂牌背；file 是 null 時改回內建牌背。 */
+  setDeckBack: (id: string, file: File | null) => Promise<DeckRecord>;
   /** 卡圖的網址，讀過的會留在記憶體裡。 */
   loadImage: (imageId: string) => Promise<string | null>;
   /** 已經讀過的卡圖網址，沒讀過回傳 undefined。 */

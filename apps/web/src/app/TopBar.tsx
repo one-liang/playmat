@@ -1,10 +1,11 @@
 import { zhTW } from '../strings/zh-TW';
 import styles from './TopBar.module.css';
 
-export type Section = 'collection';
+export type Section = 'collection' | 'decks';
 
 const LINKS: { id: Section; href: string; label: string }[] = [
   { id: 'collection', href: '#/collection', label: zhTW.nav.collection },
+  { id: 'decks', href: '#/decks', label: zhTW.nav.decks },
 ];
 
 /** 每一頁上方的導覽列。 */

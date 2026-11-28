@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 630 880" width="630" height="880">
+  <!-- 內建的中性牌背：石板藍灰底、斜格紋、內框，中間兩層圓角方框。比牌桌和面板亮一階，放在任何深色底上都看得出是一張牌。不用強調色，不像任何現有卡牌遊戲。 -->
+  <defs>
+    <pattern id="lattice" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <path d="M0 0H28M0 0V28" stroke="#58626f" stroke-width="2" fill="none" />
+    </pattern>
+    <clipPath id="inner">
+      <rect x="34" y="34" width="562" height="812" rx="22" />
+    </clipPath>
+  </defs>
+  <rect width="630" height="880" rx="34" fill="#38404b" />
+  <rect x="34" y="34" width="562" height="812" rx="22" fill="#47505c" />
+  <rect x="34" y="34" width="562" height="812" fill="url(#lattice)" clip-path="url(#inner)" />
+  <rect x="34" y="34" width="562" height="812" rx="22" fill="none" stroke="#7a8492" stroke-width="5" />
+  <rect x="52" y="52" width="526" height="776" rx="14" fill="none" stroke="#5c6673" stroke-width="2" />
+  <rect x="200" y="325" width="230" height="230" rx="38" fill="#3e4652" stroke="#8b95a3" stroke-width="7" />
+  <rect x="252" y="377" width="126" height="126" rx="22" fill="#6a7482" />
+</svg>

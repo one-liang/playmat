@@ -42,3 +42,21 @@ export interface ImageProcessor {
   process(file: File): Promise<ProcessedImage>;
   dispose?(): void;
 }
+
+/** 牌組裡的一種卡片與張數。 */
+export interface DeckCard {
+  cardId: string;
+  count: number;
+}
+
+export interface DeckRecord {
+  id: string;
+  name: string;
+  /** 組牌時對照的牌桌設定檔。 */
+  profileId: string;
+  /** 自訂牌背的卡圖識別碼；null 表示用內建牌背。 */
+  back: string | null;
+  cards: DeckCard[];
+  createdAt: number;
+  updatedAt: number;
+}

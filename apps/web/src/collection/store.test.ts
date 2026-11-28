@@ -111,3 +111,78 @@ describe('CollectionStore', () => {
     expect(again.added).toHaveLength(1);
   });
 });
+
+describe('牌組', () => {
+  const deck = (cards: { cardId: string; count: number }[]) => ({
+    id: crypto.randomUUID(),
+    name: ' 火焰牌組 ',
+    profileId: 'basic',
+    back: null,
+    cards,
+    createdAt: Date.now(),
+    updatedAt: 0,
+  });
+
+  it('存檔時去掉張數 0 的項目和卡名前後空白，重新打開還在', async () => {
+    const { name, store } = await freshStore();
+    await importFiles([imageFile('火焰.png'), imageFile('流水.png')], {
+      store,
+      processor: fakeProcessor(),
+    });
+    const [fire, water] = await store.listCards();
+    await store.putDeck(
+      deck([
+        { cardId: fire!.id, count: 3 },
+        { cardId: water!.id, count: 0 },
+      ]),
+    );
+    store.close();
+    const [saved] = await (await CollectionStore.open(name)).listDecks();
+    expect(saved).toMatchObject({ name: '火焰牌組', cards: [{ cardId: fire!.id, count: 3 }] });
+  });
+
+  it('刪除卡片時也從牌組移除', async () => {
+    const { store } = await freshStore();
+    await importFiles([imageFile('火焰.png'), imageFile('流水.png')], {
+      store,
+      processor: fakeProcessor(),
+    });
+    const [fire, water] = await store.listCards();
+    await store.putDeck(
+      deck([
+        { cardId: fire!.id, count: 3 },
+        { cardId: water!.id, count: 2 },
+      ]),
+    );
+    const result = await store.deleteCard(fire!.id);
+    expect(result?.decks[0]?.cards).toEqual([{ cardId: water!.id, count: 2 }]);
+    expect((await store.listDecks())[0]?.cards).toEqual([{ cardId: water!.id, count: 2 }]);
+  });
+
+  it('換牌背、改回內建牌背時，沒人用的舊牌背會刪掉', async () => {
+    const { store } = await freshStore();
+    const processor = fakeProcessor();
+    const saved = await store.putDeck(deck([]));
+    const back = await processor.process(imageFile('牌背.png'));
+    const withBack = await store.setDeckBack(saved.id, back);
+    expect(withBack.back).toBe(back.imageId);
+    expect(await store.getImage(back.imageId)).not.toBeNull();
+
+    const reset = await store.setDeckBack(saved.id, null);
+    expect(reset.back).toBeNull();
+    expect(await store.getImage(back.imageId)).toBeNull();
+  });
+
+  it('兩副牌組共用的牌背，刪掉其中一副時保留', async () => {
+    const { store } = await freshStore();
+    const back = await fakeProcessor().process(imageFile('牌背.png'));
+    const a = await store.putDeck(deck([]));
+    const b = await store.putDeck(deck([]));
+    await store.setDeckBack(a.id, back);
+    await store.setDeckBack(b.id, back);
+    await store.deleteDeck(a.id);
+    expect(await store.getImage(back.imageId)).not.toBeNull();
+    await store.deleteDeck(b.id);
+    expect(await store.getImage(back.imageId)).toBeNull();
+  });
+});

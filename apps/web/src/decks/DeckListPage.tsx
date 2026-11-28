@@ -1,0 +1,138 @@
+import type { TableProfile } from '@playmat/table-core';
+import { CircleAlert, CircleCheck, Layers, Plus } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { TopBar } from '../app/TopBar';
+import { useCollection } from '../collection/collection-context';
+import { BUILTIN_PROFILES, findProfile } from '../profiles/builtin';
+import { fill } from '../strings/format';
+import { zhTW } from '../strings/zh-TW';
+import { Button } from '../ui/Button';
+import { Chip } from '../ui/Chip';
+import { CardBack } from './CardBack';
+import { checkDeckRecord, deckTotal, failedRules, newDeckName } from './deck-utils';
+import styles from './DeckListPage.module.css';
+
+const s = zhTW.decks;
+
+export function DeckListPage({
+  profiles = BUILTIN_PROFILES,
+}: {
+  profiles?: readonly TableProfile[];
+}) {
+  const { status, cards, decks, createDeck } = useCollection();
+  const [creating, setCreating] = useState(false);
+  const cardsById = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards]);
+
+  async function create() {
+    setCreating(true);
+    try {
+      const deck = await createDeck({ name: newDeckName(decks), profileId: profiles[0]!.id });
+      window.location.hash = `#/decks/${deck.id}`;
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  const ready = status === 'ready';
+  const noCards = ready && cards.length === 0;
+
+  return (
+    <>
+      <TopBar current="decks" />
+      <main className={styles.page}>
+        <header className={styles.header}>
+          <div className={styles.heading}>
+            <h1 className={styles.title}>{s.title}</h1>
+            {decks.length > 0 && (
+              <span className={styles.count}>{fill(s.count, { n: decks.length })}</span>
+            )}
+          </div>
+          {ready && decks.length > 0 && (
+            <Button
+              variant="primary"
+              icon={<Plus />}
+              onClick={() => void create()}
+              loading={creating}
+            >
+              {s.newDeck}
+            </Button>
+          )}
+        </header>
+
+        {status === 'loading' && <p className={styles.status}>{zhTW.collection.loading}</p>}
+        {status === 'error' && (
+          <p className={styles.status} role="alert">
+            {zhTW.collection.loadFailed}
+          </p>
+        )}
+
+        {ready && decks.length === 0 && (
+          <section className={styles.empty}>
+            <Layers size={36} className={styles.emptyIcon} aria-hidden />
+            <h2 className={styles.emptyTitle}>{s.emptyTitle}</h2>
+            <p className={styles.emptyBody}>{s.emptyBody}</p>
+            {noCards ? (
+              <>
+                <p className={styles.emptyBody}>{s.needCards}</p>
+                <a className={styles.link} href="#/collection">
+                  {s.goCollection}
+                </a>
+              </>
+            ) : (
+              <Button
+                variant="primary"
+                icon={<Plus />}
+                onClick={() => void create()}
+                loading={creating}
+              >
+                {s.newDeck}
+              </Button>
+            )}
+          </section>
+        )}
+
+        {decks.length > 0 && (
+          <ul className={styles.grid}>
+            {decks.map((deck) => {
+              const check = checkDeckRecord(
+                deck,
+                cardsById,
+                findProfile(deck.profileId, profiles).deckRules,
+              );
+              const failed = failedRules(check);
+              const hasRules = check.size !== null || check.copies !== null;
+              return (
+                <li key={deck.id}>
+                  <a
+                    className={styles.deck}
+                    href={`#/decks/${deck.id}`}
+                    aria-label={fill(s.openDeck, { name: deck.name })}
+                  >
+                    <CardBack back={deck.back} alt="" className={styles.back} />
+                    <span className={styles.info}>
+                      <span className={styles.name}>{deck.name}</span>
+                      <span className={styles.meta}>
+                        {fill(s.cards, { n: deckTotal(deck) })}
+                        <Chip size="sm">{findProfile(deck.profileId, profiles).name}</Chip>
+                      </span>
+                      {hasRules && (
+                        <span className={failed > 0 ? styles.bad : styles.ok}>
+                          {failed > 0 ? (
+                            <CircleAlert size={14} aria-hidden />
+                          ) : (
+                            <CircleCheck size={14} aria-hidden />
+                          )}
+                          {failed > 0 ? fill(s.rulesBad, { n: failed }) : s.rulesOk}
+                        </span>
+                      )}
+                    </span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </main>
+    </>
+  );
+}
