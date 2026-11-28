@@ -1,0 +1,132 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.title {
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-3);
+  overflow-y: auto;
+  list-style: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.empty {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.entry {
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
+
+.undone {
+  color: var(--text-muted);
+}
+
+.undone > span:first-child {
+  text-decoration: line-through;
+  text-decoration-color: var(--text-muted);
+}
+
+.undone .cardName {
+  color: inherit;
+}
+
+.undoneTag {
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  vertical-align: 1px;
+}
+
+.cardName {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+  text-underline-offset: 0.25em;
+  cursor: zoom-in;
+}
+
+.cardName:hover,
+.cardName:focus-visible {
+  text-decoration: underline dotted var(--text);
+}
+
+.cardName:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* 換回合的分隔線 */
+.turnBreak {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.turnBreak::before,
+.turnBreak::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.footer {
+  display: flex;
+  gap: 6px;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.footer .undo,
+.footer .endTurn {
+  flex: 1 1 auto;
+  padding-inline: var(--space-3);
+}
+
+.kbd,
+.kbdOnAccent {
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+}
+
+.kbdOnAccent {
+  border-color: rgb(27 28 31 / 0.35);
+  color: var(--on-accent);
+}
