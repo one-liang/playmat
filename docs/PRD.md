@@ -204,9 +204,10 @@
   - `packages/table-core`：牌桌狀態，純 TypeScript，不依賴介面，也不依賴執行環境。
   - `apps/web`：前端。
   - `apps/worker`：Worker 和 Durable Object，部署時一起提供 `apps/web` 的建置結果。
-- **實作前要先確認**：
-  - Durable Object 的 SQLite 單筆資料大小上限，這會決定卡圖的壓縮目標和分段方式。
-  - Durable Object 的 CPU 時間限制。
+- **已實測的平台限制**（S1，見 [ADR 0002](adr/0002-cloudflare-free-tier-single-worker.md)）：
+  - Durable Object 的 SQLite 單筆上限約 8 MiB，卡圖不用分段，一張存成一筆。
+  - Durable Object 不受 Worker 的 10 ms CPU 限制，一個牌桌操作只要幾毫秒。
+  - 免費方案最先碰到的是每天寫 10 萬列，所以每個操作只寫一列快照。
 
 ## 六、部署與環境
 
