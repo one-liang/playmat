@@ -45,3 +45,42 @@ jobs:
           name: playwright-report
           path: apps/web/playwright-report/
           retention-days: 7
+
+  # 推送到 develop 部署測試站、推送到 main 部署正式站；上面兩個工作都通過才部署
+  deploy:
+    name: 部署
+    needs: [check, e2e]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: 檢查 Cloudflare 金鑰
+        id: secrets
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::還沒設定 CLOUDFLARE_API_TOKEN 或 CLOUDFLARE_ACCOUNT_ID，這次略過部署。設定方式見 docs/deploy.md。"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.secrets.outputs.ready == 'true'
+      - uses: pnpm/action-setup@v6
+        if: steps.secrets.outputs.ready == 'true'
+      - uses: actions/setup-node@v7
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: steps.secrets.outputs.ready == 'true'
+      - run: pnpm --filter @playmat/web build
+        if: steps.secrets.outputs.ready == 'true'
+      - name: 部署測試站
+        if: steps.secrets.outputs.ready == 'true' && github.ref == 'refs/heads/develop'
+        run: pnpm --filter @playmat/worker run deploy:staging
+      - name: 部署正式站
+        if: steps.secrets.outputs.ready == 'true' && github.ref == 'refs/heads/main'
+        run: pnpm --filter @playmat/worker run deploy:production
