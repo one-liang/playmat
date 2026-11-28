@@ -7,6 +7,8 @@ playmat 部署在 Cloudflare Workers（免費方案）。同一個 Worker 同時
 | 測試站 | `playmat-staging` | `develop` | `https://playmat-staging.<你的子網域>.workers.dev` |
 | 正式站 | `playmat` | `main` | `https://playmat.<你的子網域>.workers.dev` |
 
+目前的測試站：<https://playmat-staging.oneliang.workers.dev>。
+
 推送到 `develop` 或 `main` 時，GitHub Actions 的 CI 會先跑型別檢查、lint、單元測試、建置和端對端測試，全部通過才部署。設定檔在 [.github/workflows/ci.yml](../.github/workflows/ci.yml) 和 [apps/worker/wrangler.jsonc](../apps/worker/wrangler.jsonc)。
 
 ## 第一次設定（只有你能做）
@@ -17,11 +19,13 @@ playmat 部署在 Cloudflare Workers（免費方案）。同一個 Worker 同時
 
 ### 1. 開通 workers.dev 子網域
 
+Worker 不用在主控台手動建立，不要按「Create application」。CI 第一次部署時會自動建立 `playmat-staging`，這一步只是確認帳號有 `workers.dev` 子網域。
+
 1. 登入 [Cloudflare 主控台](https://dash.cloudflare.com/)。沒有帳號的話，註冊免費方案就可以。
 2. 從左側選單打開「Workers & Pages」。
 3. 第一次進來時，Cloudflare 會請你設定一個 `workers.dev` 子網域，例如 `your-name`。之後的網址就是 `https://playmat-staging.your-name.workers.dev`。
 
-已經有子網域的話，跳過這一步。
+帳號裡已經有任何一個 Worker 的話，代表子網域早就開通了，跳過這一步。子網域不用特地記，部署完 CI 的「部署測試站」步驟會印出完整網址。
 
 ### 2. 複製 Account ID
 
@@ -36,11 +40,14 @@ Account ID 在下面任一個地方：
 
 1. 打開 [Account API tokens](https://dash.cloudflare.com/?to=/:account/api-tokens) 頁面。
 2. 按「Create Token」。
-3. 在範本清單找到「Edit Cloudflare Workers」，按「Use template」。
-4. 「Account Resources」選「Include」和你的帳號。
-5. 「Zone Resources」選「Include」、「All zones from an account」和你的帳號。我們沒有用自訂網域，這一項只是範本必填。
-6. 按「Continue to summary」，再按「Create Token」。
-7. 複製畫面上的 Token。**它只會顯示這一次**，關掉就看不到了；弄丟的話刪掉重建一個就好。
+3. 在範本清單點「Edit Cloudflare Workers」。新版主控台點下去就直接進入「Create a token」頁面，權限已經套好，不會有「Use template」按鈕；舊版主控台要再按一次「Use template」。
+4. 在「Create a token」頁面：
+   - **Token name：** 選填，建議改成好認的名字，例如 `playmat-github-actions`，之後要刪才找得到。
+   - **Permission policies：** 不用動。範本已經包含所有網域的 Workers Routes Write，以及整個帳號的 Workers Scripts Write 等權限，部署 Worker 和 Durable Object 都夠用。我們沒有用自訂網域，網域那一條只是範本附帶的。
+   - **Token expiration：** 選「No expiration」就可以。想保險一點選「1 year」，到期後部署會出現驗證錯誤，再照這一步重建一個。
+   - **Client IP address filtering：** 留空。GitHub Actions 每次的 IP 都不一樣，填了 CI 會連不上。
+5. 捲到最下面按「Continue to summary」，再按「Create Token」。
+6. 複製畫面上的 Token。**它只會顯示這一次**，關掉就看不到了；弄丟的話刪掉重建一個就好。
 
 這個 Token 可以部署你帳號下的 Worker，不要貼到聊天室、程式碼或 issue 裡。
 
