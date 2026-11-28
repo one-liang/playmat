@@ -1,8 +1,7 @@
+import { canUndo, isLookedAt, seesCard } from './rules';
 import type {
-  Card,
   CardView,
   HiddenPileCardView,
-  InstanceId,
   LogCard,
   LogCardView,
   LogEntry,
@@ -17,25 +16,6 @@ import type {
   ZoneState,
   ZoneView,
 } from './types';
-
-/** 依牌面狀態判斷這位玩家看不看得到這張牌的正面。 */
-export function canSee(card: Pick<Card, 'face' | 'owner'>, viewer: Seat): boolean {
-  return card.face === 'both' || (card.face === 'owner' && card.owner === viewer);
-}
-
-/** 這張牌是不是正在被擁有者查看（而且還在被查看的牌堆裡）。 */
-export function isLookedAt(state: TableState, id: InstanceId, viewer: Seat): boolean {
-  const look = state.looking[viewer];
-  if (!look || !look.ids.includes(id)) return false;
-  const zone = state.players[viewer].zones[look.zone];
-  return zone?.kind === 'pile' && zone.cards.includes(id);
-}
-
-/** 依牌面狀態和查看狀態，判斷這位玩家現在看不看得到這張牌的正面。 */
-export function seesCard(state: TableState, id: InstanceId, viewer: Seat): boolean {
-  const card = state.cards[id];
-  return !!card && (canSee(card, viewer) || isLookedAt(state, id, viewer));
-}
 
 function cardView(state: TableState, id: string, viewer: Seat): CardView {
   const card = state.cards[id]!;
@@ -102,13 +82,21 @@ export function mapLogEvent<A, B>(
     case 'reveal':
     case 'look':
     case 'mulligan':
+    case 'deal':
       return { ...event, cards: event.cards.map(card) };
     case 'shuffle':
     case 'coin':
     case 'die':
     case 'stopLooking':
     case 'endTurn':
+    case 'undo':
+    case 'claimWin':
       return { ...event };
+    case 'concede':
+    case 'forfeit':
+      return { ...event, result: { ...event.result } };
+    case 'answerClaim':
+      return { ...event, result: event.result ? { ...event.result } : null };
     case 'move':
       return {
         ...event,
@@ -177,5 +165,8 @@ export function projectFor(state: TableState, viewer: Seat): PlayerView {
     players,
     turn: { ...state.turn },
     log: state.log.map((e) => projectEntry(e, viewer)),
+    canUndo: canUndo(state, viewer),
+    claim: state.claim ? { ...state.claim } : null,
+    result: state.result ? { ...state.result } : null,
   };
 }

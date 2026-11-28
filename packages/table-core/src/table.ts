@@ -75,5 +75,8 @@ export function createTable(
     turn: { number: 1, active: 0 },
     log: [],
     looking: [null, null],
+    undo: null,
+    claim: null,
+    result: null,
   };
 }
