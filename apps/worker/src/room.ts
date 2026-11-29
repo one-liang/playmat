@@ -262,7 +262,15 @@ export class Room extends DurableObject<Env> {
     const next = outcome.state;
     if (next && next !== before) {
       this.room = next;
-      this.save();
+      try {
+        this.save();
+      } catch (error) {
+        // 存不進去（例如今天的免費額度用完了）：當作沒發生，狀態還原
+        console.error(error);
+        this.room = before;
+        this.send(ws, { type: 'result', id, error: 'unavailable' });
+        return;
+      }
       if (action.type !== 'op' || next.phase !== before.phase) this.broadcastRoom();
       this.broadcastTable(before);
     }

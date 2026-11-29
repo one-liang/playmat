@@ -1,15 +1,14 @@
-import type { OpErrorCode, Operation, Seat, TableState, ZoneDef } from '@playmat/table-core';
+import type { GameResult, Operation, Seat, ZoneDef } from '@playmat/table-core';
 import {
   Coins,
+  Crown,
   Dices,
   EllipsisVertical,
   Flag,
   Keyboard,
-  Layers,
   Lightbulb,
   LightbulbOff,
   LogOut,
-  RefreshCw,
   ScrollText,
   Undo2,
 } from 'lucide-react';
@@ -22,6 +21,7 @@ import {
   useState,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from 'react';
 import { useCollection } from '../collection/collection-context';
 import { fill } from '../strings/format';
@@ -54,7 +54,8 @@ import { HandDock, Nameplate, PlayerMat } from './Mat';
 import { captureCards, playCardMoves, shake, type CardSnapshot } from './motion';
 import { CardPreview, DragGhost, LookPanel, RollBadge, type RollView } from './Overlays';
 import { isTyping, shortcutFor, type TableAction } from './shortcuts';
-import { other, soloLog, soloSides, undoSeat } from './solo';
+import type { TableSession } from './session';
+import { other } from './solo';
 import styles from './Table.module.css';
 import {
   ConfirmDialog,
@@ -93,29 +94,55 @@ interface PointerSession {
 }
 
 export interface TableScreenProps {
-  state: TableState;
-  act: (actor: Seat, op: Operation) => OpErrorCode | null;
-  onRestart: () => void;
-  onChangeDecks: () => void;
+  session: TableSession;
+  /** 工具列上產品名旁邊的模式說明，例如「單人牌桌」或房間代碼和比分。 */
+  modeLabel: ReactNode;
+  /** 主選單裡的額外項目，例如換牌組、再來一局。 */
+  menuItems: MenuEntry[];
+  /** 可以從主選單認輸的一方。 */
+  concedeSeats: readonly Seat[];
+  /** 可以宣告獲勝的一方；單人牌桌沒有。 */
+  claimSeat?: Seat | null;
+  /** 對局結果對話框的按鈕；close 會關掉對話框，留在牌桌上看。 */
+  resultActions: (close: () => void) => ReactNode;
+  /** 對局結果下方的補充，例如比分和對手是否想再來一局。 */
+  resultExtra?: ReactNode;
+  onLeave: () => void;
+  /** 蓋在牌墊上方的提示，例如對手斷線的倒數。 */
+  notice?: ReactNode;
+  /** 快捷鍵說明最後的附註。 */
+  shortcutsNote?: string;
 }
 
-/** 單人牌桌的畫面：上方工具列，中間牌墊與雙方手牌，右側對戰紀錄。 */
-export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScreenProps) {
+/** 牌桌畫面：上方工具列，中間牌墊與雙方手牌，右側對戰紀錄。單人牌桌和連線對戰共用。 */
+export function TableScreen({
+  session,
+  modeLabel,
+  menuItems,
+  concedeSeats,
+  claimSeat = null,
+  resultActions,
+  resultExtra,
+  onLeave,
+  notice,
+  shortcutsNote,
+}: TableScreenProps) {
   const toast = useToast();
   const { cards } = useCollection();
   const cardsById = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards]);
-  const profile = state.profile;
-  const sides = useMemo(() => soloSides(state), [state]);
-  const log = useMemo(() => soloLog(state), [state]);
+  const { profile, sides, log, bottom, controls, undoBy, act, defaultActor } = session;
+  const top = other(bottom);
   const mat = useMemo(() => matLayout(profile.layout), [profile]);
   const targets = useMemo(() => collectTargets(sides, profile), [sides, profile]);
-  const names = useMemo(
-    () => [state.players[0].name, state.players[1].name] as const,
-    [state.players],
-  );
-  const active = state.turn.active;
-  const gameOver = state.result !== null;
-  const undoBy = undoSeat(state);
+  const [name0, name1] = session.names;
+  const names = useMemo(() => [name0, name1] as const, [name0, name1]);
+  const active = session.turn.active;
+  const result = session.result;
+  const claim = result ? null : session.claim;
+  const gameOver = result !== null;
+  // 對手宣告獲勝，等這邊回覆；或這邊宣告了，等對手回覆。單人牌桌雙方都由自己操作，不會用到
+  const answering = claim !== null && controls(other(claim.by)) && !controls(claim.by);
+  const waitingClaim = claim !== null && controls(claim.by) && !controls(other(claim.by));
 
   const [selected, setSelected] = useState<string | null>(null);
   const [hoverKey, setHoverKey] = useState<string | null>(null);
@@ -132,11 +159,14 @@ export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScree
   const [markerFor, setMarkerFor] = useState<CardTarget | null>(null);
   const [zoomCard, setZoomCard] = useState<{ cardId: string; name: string } | null>(null);
   const [concedeSeat, setConcedeSeat] = useState<Seat | null>(null);
+  const [claiming, setClaiming] = useState(false);
+  const [answerHidden, setAnswerHidden] = useState(false);
+  if (!answering && answerHidden) setAnswerHidden(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [hints, setHints] = useState(loadHints);
   const [logOpen, setLogOpen] = useState(false);
   const [resultSeen, setResultSeen] = useState(false);
-  const [rollDismissed, setRollDismissed] = useState(() => state.log.length);
+  const [rollDismissed, setRollDismissed] = useState(() => log.at(-1)?.seq ?? 0);
   const [sizes, setSizes] = useState<CardSizes>({
     pile: 72,
     field: 96,
@@ -157,6 +187,8 @@ export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScree
     markerFor !== null ||
     zoomCard !== null ||
     concedeSeat !== null ||
+    claiming ||
+    (answering && !answerHidden) ||
     showShortcuts ||
     (gameOver && !resultSeen);
 
@@ -179,16 +211,27 @@ export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScree
 
   const run = useCallback(
     (actor: Seat, op: Operation): boolean => {
+      if (!controls(actor)) return false;
       if (rootRef.current) snapshot.current = captureCards(rootRef.current);
-      const error = act(actor, op);
-      if (error) {
+      const fail = (message: string) => {
         snapshot.current = null;
-        toast({ message: s.errors[error], tone: 'error', duration: 4000 });
+        toast({ message, tone: 'error', duration: 4000 });
+      };
+      const outcome = act(actor, op);
+      if (outcome instanceof Promise) {
+        // 連線對戰：先當作送出了，伺服器拒絕時再提示
+        void outcome.then((message) => {
+          if (message) fail(message);
+        });
+        return true;
+      }
+      if (outcome) {
+        fail(outcome);
         return false;
       }
       return true;
     },
-    [act, toast],
+    [act, controls, toast],
   );
 
   // 操作之後：牌從原本的位置滑過去，剛抽到的牌從牌庫滑出來，洗牌時牌堆晃一下
@@ -197,10 +240,10 @@ export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScree
     const before = snapshot.current;
     snapshot.current = null;
     if (!root || !before) return;
-    const last = state.log.at(-1);
+    const last = log.at(-1);
     const pileRect = (seat: Seat, zone: string) =>
       root.querySelector(`[data-pile="${seat}:${zone}"]`)?.getBoundingClientRect() ?? null;
-    const deckId = state.profile.layout.deckZoneId;
+    const deckId = profile.layout.deckZoneId;
     playCardMoves(root, before, () => {
       if (!last) return null;
       const e = last.event;
@@ -215,10 +258,10 @@ export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScree
       const el = root.querySelector<HTMLElement>(`[data-pile="${last.actor}:${zone}"]`);
       if (el) shake(el);
     }
-  }, [state]);
+  }, [log, profile]);
 
   // 擲硬幣、擲骰子的結果顯示幾秒
-  const lastEntry = state.log.at(-1);
+  const lastEntry = log.at(-1);
   const roll: RollView | null =
     lastEntry && lastEntry.seq > rollDismissed
       ? lastEntry.event.type === 'coin'
@@ -267,15 +310,15 @@ export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScree
     const deck = deckZone(profile);
     switch (action) {
       case 'draw':
-        return run(active, { type: 'draw', count: 1 });
+        return run(defaultActor, { type: 'draw', count: 1 });
       case 'shuffle':
-        return run(active, { type: 'shuffle', zone: deck.id });
+        return run(defaultActor, { type: 'shuffle', zone: deck.id });
       case 'endTurn':
         return run(active, { type: 'endTurn' });
       case 'undo':
         return undoBy !== null ? run(undoBy, { type: 'undo' }) : false;
       case 'coin':
-        return run(active, { type: 'coin' });
+        return run(defaultActor, { type: 'coin' });
       case 'shortcuts':
         setShowShortcuts(true);
         return true;
@@ -310,6 +353,8 @@ export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScree
       }
       const target = (selected && targets.get(selected)) || (hoverKey && targets.get(hoverKey));
       if (!target) return;
+      // 對手的牌只能放大來看
+      if (!controls(target.owner) && shortcut.action !== 'zoom') return;
       e.preventDefault();
       performCardAction(target, shortcut.action, deps);
     };
@@ -352,7 +397,7 @@ export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScree
           const r = area.getBoundingClientRect();
           const center = { x: x - p.offsetX + p.width / 2, y: y - p.offsetY + p.height / 2 };
           const card = { width: sizes.field, height: sizes.field * CARD_RATIO };
-          const point = dropPoint(center, r, card, key.seat === 1);
+          const point = dropPoint(center, r, card, key.seat !== bottom);
           return { key: el.dataset.drop!, to: { zone: zone.id, x: point.x, y: point.y } };
         }
         case 'slots':
@@ -361,7 +406,7 @@ export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScree
             : { key: el.dataset.drop!, to: { zone: zone.id, slot: key.slot } };
       }
     },
-    [profile, sizes.field],
+    [profile, sizes.field, bottom],
   );
 
   const pointerHandlers = useRef({
@@ -375,6 +420,7 @@ export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScree
         if (!p) return;
         if (!p.dragging) {
           if (Math.hypot(e.clientX - p.startX, e.clientY - p.startY) < DRAG_START) return;
+          if (!controls(p.target.owner)) return;
           p.dragging = true;
           window.clearTimeout(p.timer);
           setHoverKey(null);
@@ -432,6 +478,12 @@ export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScree
     (target: CardTarget, at: { x: number; y: number }) => {
       if (gameOver) return;
       setSelected(target.key);
+      if (!controls(target.owner)) {
+        // 對手的牌只能放大來看
+        const zoom = cardMenu(target, deps).filter((i) => i !== 'separator' && i.id === 'zoom');
+        if (zoom.length > 0) setMenu({ label: s.menu, at, items: zoom });
+        return;
+      }
       let items = cardMenu(target, deps);
       // 牌堆最上面那張也帶整疊的操作；牌庫最常用的是抽牌，排在前面
       if (target.zone.kind === 'pile' && target.host === null) {
@@ -443,16 +495,16 @@ export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScree
       }
       setMenu({ label: s.menu, at, items });
     },
-    [deps, gameOver, profile],
+    [deps, gameOver, profile, controls],
   );
 
   const openZoneMenu = useCallback(
     (seat: Seat, zone: ZoneDef, at: { x: number; y: number }) => {
-      if (gameOver) return;
+      if (gameOver || !controls(seat)) return;
       const items = zoneMenu(seat, zone, deps);
       if (items.length > 0) setMenu({ label: zone.name, at, items });
     },
-    [deps, gameOver],
+    [deps, gameOver, controls],
   );
 
   const onCardPointerDown = useCallback(
@@ -523,7 +575,7 @@ export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScree
     names,
     active,
     cardsById,
-    mirrored: (seat) => seat === 1,
+    mirrored: (seat) => seat !== bottom,
     run,
     selected,
     select: setSelected,
@@ -562,25 +614,28 @@ export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScree
           onSelect: () => setHintsSaved(!hints),
         },
         'separator',
-        ...([1, 0] as const).map((seat) => ({
+        ...(claimSeat !== null
+          ? [
+              {
+                id: 'claim',
+                label: s.claimWin,
+                icon: <Crown size={16} />,
+                disabled: gameOver || claim !== null,
+                onSelect: () => setClaiming(true),
+              },
+            ]
+          : []),
+        ...concedeSeats.map((seat) => ({
           id: `concede-${seat}`,
-          label: fill(s.concede, { name: names[seat] }),
+          label: session.viewer === seat ? s.concedeSelf : fill(s.concede, { name: names[seat] }),
           icon: <Flag size={16} />,
           danger: true,
           disabled: gameOver,
           onSelect: () => setConcedeSeat(seat),
         })),
         'separator',
-        { id: 'restart', label: s.restart, icon: <RefreshCw size={16} />, onSelect: onRestart },
-        { id: 'decks', label: s.changeDecks, icon: <Layers size={16} />, onSelect: onChangeDecks },
-        {
-          id: 'leave',
-          label: s.leave,
-          icon: <LogOut size={16} />,
-          onSelect: () => {
-            window.location.hash = '#/';
-          },
-        },
+        ...menuItems,
+        { id: 'leave', label: s.leave, icon: <LogOut size={16} />, onSelect: onLeave },
       ],
     });
   }
@@ -593,12 +648,12 @@ export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScree
         ...[6, 20].map((n) => ({
           id: `d${n}`,
           label: fill(s.dieSides, { n }),
-          onSelect: () => void run(active, { type: 'die', sides: n }),
+          onSelect: () => void run(defaultActor, { type: 'die', sides: n }),
         })),
         {
           id: 'dN',
           label: s.dieOther,
-          onSelect: () => setNumberRequest({ kind: 'die', seat: active }),
+          onSelect: () => setNumberRequest({ kind: 'die', seat: defaultActor }),
         },
       ],
     });
@@ -618,7 +673,9 @@ export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScree
       log={log}
       profile={profile}
       names={names}
+      viewer={session.viewer}
       active={active}
+      canEndTurn={controls(active)}
       canUndo={undoBy !== null}
       onUndo={() => tableAction('undo')}
       onEndTurn={() => tableAction('endTurn')}
@@ -649,9 +706,9 @@ export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScree
             <a href="#/" className={styles.brand}>
               {zhTW.app.name}
             </a>
-            <span className={styles.mode}>{zhTW.solo.title}</span>
+            <span className={styles.mode}>{modeLabel}</span>
           </div>
-          <span className={styles.turn}>{fill(s.turn, { n: state.turn.number })}</span>
+          <span className={styles.turn}>{fill(s.turn, { n: session.turn.number })}</span>
           <div className={styles.tools}>
             <Button
               size="sm"
@@ -703,7 +760,7 @@ export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScree
                 size="sm"
                 variant="primary"
                 onClick={() => tableAction('endTurn')}
-                disabled={gameOver}
+                disabled={gameOver || !controls(active)}
               >
                 {s.endTurn}
               </Button>
@@ -730,15 +787,29 @@ export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScree
               if (!(e.target as HTMLElement).closest('[data-card-id], button')) setSelected(null);
             }}
           >
-            {hand && <HandDock seat={1} zone={hand} position="top" />}
-            <Nameplate seat={1} handZone={hand} />
+            {hand && <HandDock seat={top} zone={hand} position="top" />}
+            <Nameplate seat={top} handZone={hand} />
             <div className={styles.halves}>
-              <PlayerMat seat={1} mat={mat} />
+              <PlayerMat seat={top} mat={mat} />
               <div className={styles.centerLine} aria-hidden />
-              <PlayerMat seat={0} mat={mat} />
-              {([1, 0] as const).map((seat) => (
-                <LookPanel key={seat} seat={seat} position={seat === 1 ? 'top' : 'bottom'} />
+              <PlayerMat seat={bottom} mat={mat} />
+              {([top, bottom] as const).map((seat) => (
+                <LookPanel key={seat} seat={seat} position={seat === bottom ? 'bottom' : 'top'} />
               ))}
+              {notice}
+              {waitingClaim && (
+                <div className={styles.banner} role="status">
+                  <span>{fill(s.claimWaiting, { name: names[other(claim.by)] })}</span>
+                </div>
+              )}
+              {answering && answerHidden && (
+                <div className={styles.banner} role="status">
+                  <span>{fill(s.claimPending, { name: names[claim.by] })}</span>
+                  <Button size="sm" variant="ghost" onClick={() => setAnswerHidden(false)}>
+                    {s.claimReply}
+                  </Button>
+                </div>
+              )}
               {attaching && (
                 <div className={styles.banner} role="status">
                   <span>
@@ -758,8 +829,8 @@ export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScree
                 <RollBadge roll={roll} names={names} onDismiss={() => setRollDismissed(roll.seq)} />
               )}
             </div>
-            <Nameplate seat={0} handZone={hand} />
-            {hand && <HandDock seat={0} zone={hand} position="bottom" />}
+            <Nameplate seat={bottom} handZone={hand} />
+            {hand && <HandDock seat={bottom} zone={hand} position="bottom" />}
           </main>
           <div className={[styles.side, logOpen ? styles.sideOpen : ''].join(' ')}>{logPanel}</div>
         </div>
@@ -798,7 +869,11 @@ export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScree
         )}
         {concedeSeat !== null && (
           <ConfirmDialog
-            title={fill(s.concedeTitle, { name: names[concedeSeat] })}
+            title={
+              session.viewer === concedeSeat
+                ? s.concedeSelfTitle
+                : fill(s.concedeTitle, { name: names[concedeSeat] })
+            }
             text={fill(s.concedeText, { winner: names[other(concedeSeat)] })}
             confirm={s.concedeConfirm}
             onConfirm={() => run(concedeSeat, { type: 'concede' })}
@@ -812,16 +887,52 @@ export function TableScreen({ state, act, onRestart, onChangeDecks }: TableScree
               deck: deckZone(profile).name,
               discard: discard?.name ?? null,
             }}
+            note={shortcutsNote}
             onClose={() => setShowShortcuts(false)}
           />
         )}
-        {gameOver && !resultSeen && state.result && (
+        {claiming && claimSeat !== null && (
+          <ConfirmDialog
+            title={s.claimTitle}
+            text={fill(s.claimText, { name: names[other(claimSeat)] })}
+            confirm={s.claimConfirm}
+            tone="primary"
+            onConfirm={() => run(claimSeat, { type: 'claimWin' })}
+            onClose={() => setClaiming(false)}
+          />
+        )}
+        {answering && !answerHidden && (
+          <Dialog
+            open
+            title={fill(s.claimAnswerTitle, { name: names[claim.by] })}
+            onClose={() => setAnswerHidden(true)}
+            actions={
+              <>
+                <Button
+                  onClick={() => run(other(claim.by), { type: 'answerClaim', accept: false })}
+                >
+                  {s.claimDecline}
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={() => run(other(claim.by), { type: 'answerClaim', accept: true })}
+                >
+                  {s.claimAccept}
+                </Button>
+              </>
+            }
+          >
+            <p>{fill(s.claimAnswerText, { name: names[claim.by] })}</p>
+          </Dialog>
+        )}
+        {gameOver && !resultSeen && (
           <ResultDialog
-            winner={names[state.result.winner]}
-            loser={names[other(state.result.winner)]}
+            winner={names[result.winner]}
+            loser={names[other(result.winner)]}
+            reason={result.reason}
+            extra={resultExtra}
             onReview={() => setResultSeen(true)}
-            onRestart={onRestart}
-            onChangeDecks={onChangeDecks}
+            actions={resultActions(() => setResultSeen(true))}
           />
         )}
       </div>
@@ -911,34 +1022,27 @@ function NumberRequestDialog({
 function ResultDialog({
   winner,
   loser,
+  reason,
+  extra,
   onReview,
-  onRestart,
-  onChangeDecks,
+  actions,
 }: {
   winner: string;
   loser: string;
+  reason: GameResult['reason'];
+  extra?: ReactNode;
   onReview: () => void;
-  onRestart: () => void;
-  onChangeDecks: () => void;
+  actions: ReactNode;
 }) {
+  const text = {
+    concede: fill(s.reasonConcede, { name: loser }),
+    claim: fill(s.reasonClaim, { winner, loser }),
+    forfeit: fill(s.reasonForfeit, { name: loser }),
+  }[reason];
   return (
-    <Dialog
-      open
-      title={fill(s.winner, { name: winner })}
-      onClose={onReview}
-      actions={
-        <>
-          <Button variant="ghost" onClick={onReview}>
-            {s.review}
-          </Button>
-          <Button onClick={onChangeDecks}>{s.changeDecks}</Button>
-          <Button variant="primary" onClick={onRestart}>
-            {s.rematch}
-          </Button>
-        </>
-      }
-    >
-      <p>{fill(s.reasonConcede, { name: loser })}</p>
+    <Dialog open title={fill(s.winner, { name: winner })} onClose={onReview} actions={actions}>
+      <p>{text}</p>
+      {extra}
     </Dialog>
   );
 }

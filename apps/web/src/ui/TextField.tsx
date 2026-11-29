@@ -98,7 +98,8 @@ export function TextArea({
 }
 
 export interface SelectFieldProps extends FieldProps, SelectHTMLAttributes<HTMLSelectElement> {
-  options: { value: string; label: string }[];
+  /** disabled 的選項當作提示文字，例如「選擇牌組」。 */
+  options: { value: string; label: string; disabled?: boolean }[];
 }
 
 export function SelectField({
@@ -128,7 +129,7 @@ export function SelectField({
           {...rest}
         >
           {options.map((o) => (
-            <option key={o.value} value={o.value}>
+            <option key={o.value} value={o.value} disabled={o.disabled}>
               {o.label}
             </option>
           ))}

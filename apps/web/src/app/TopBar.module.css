@@ -12,18 +12,26 @@
 }
 
 .brand {
+  flex: none;
   color: var(--text);
   font-size: var(--text-lg);
   font-weight: var(--weight-strong);
   text-decoration: none;
 }
 
+nav {
+  min-width: 0;
+}
+
+/* 窄畫面放不下時橫向捲動，不讓連結文字斷行 */
 .links {
   display: flex;
   gap: var(--space-1);
   margin: 0;
   padding: 0;
+  overflow-x: auto;
   list-style: none;
+  scrollbar-width: none;
 }
 
 .link {
@@ -36,6 +44,7 @@
   font-size: var(--text-md);
   font-weight: var(--weight-strong);
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .link:hover {
@@ -63,6 +72,10 @@
 @media (max-width: 40rem) {
   .bar {
     padding: 0 var(--space-4);
-    gap: var(--space-4);
+    gap: var(--space-3);
+  }
+
+  .link {
+    padding: 0 var(--space-2);
   }
 }
