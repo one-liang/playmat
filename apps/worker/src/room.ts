@@ -273,7 +273,7 @@ export class Room extends DurableObject<Env> {
     }
     const now = Date.now();
     this.reconcile(now);
-    const next = markConnected(this.room, seat);
+    const next = markConnected(this.room, seat, now);
     if (next !== this.room) {
       this.room = next;
       this.save();
@@ -301,7 +301,10 @@ export class Room extends DurableObject<Env> {
         this.send(ws, { type: 'result', id, error: 'unavailable' });
         return;
       }
-      if (action.type !== 'op' || next.phase !== before.phase) this.broadcastRoom();
+      // 牌桌操作通常只改牌桌；換手或結束時棋鐘也會變，要連房間一起送
+      const roomChanged =
+        action.type !== 'op' || next.phase !== before.phase || next.clock !== before.clock;
+      if (roomChanged) this.broadcastRoom();
       this.broadcastTable(before);
     }
     if (!outcome.ok && outcome.error === 'setup-failed') {

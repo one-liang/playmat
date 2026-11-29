@@ -3,6 +3,8 @@
  * 通過的話重新組出只含已知欄位的物件，多餘的欄位一律丟掉。
  */
 import {
+  CLOCK_MINUTES_MAX,
+  CLOCK_MINUTES_MIN,
   IMAGES_REQUEST_MAX,
   NAME_MAX_LENGTH,
   isImageId,
@@ -344,6 +346,14 @@ function parseMessageData(data: unknown): ClientMessage | null {
         return { type: 'op', id, op: operation(o.op) };
       case 'rematch':
         return { type: 'rematch', id };
+      case 'clock':
+        return {
+          type: 'clock',
+          id,
+          minutes: o.minutes === null ? null : int(o.minutes, CLOCK_MINUTES_MIN, CLOCK_MINUTES_MAX),
+        };
+      case 'pause':
+        return { type: 'pause', id, paused: bool(o.paused) };
       default:
         return invalid();
     }

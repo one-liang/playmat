@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { seededRng, type RoomAction, type RoomDeck, type Seat } from '@playmat/table-core';
+import {
+  clockLeft,
+  seededRng,
+  type RoomAction,
+  type RoomDeck,
+  type Seat,
+} from '@playmat/table-core';
 import {
   act,
   closeDeadline,
@@ -34,7 +40,7 @@ function newRoom(): RoomState {
 function joined(): RoomState {
   const result = joinRoom(newRoom(), '阿博', 'h1', T0 + 10);
   if (!result.ok) throw new Error('加入失敗');
-  return markConnected(markConnected(result.state, 0), 1);
+  return markConnected(markConnected(result.state, 0, T0 + 10), 1, T0 + 10);
 }
 
 /** 依序執行動作，任何一步失敗就丟出錯誤。 */
@@ -54,22 +60,26 @@ function uploadAll(state: RoomState, seat: Seat, deck: RoomDeck): RoomState {
   return requiredImages(deck).reduce((s, id) => storeImage(s, seat, id), state);
 }
 
-/** 雙方都選好牌組、傳完卡圖、按準備好了。 */
-function readied(state = joined(), decks: [RoomDeck, RoomDeck] = [hostDeck, guestDeck]) {
+/** 雙方都選好牌組、傳完卡圖，還沒按準備好了。 */
+function uploaded(state = joined(), decks: [RoomDeck, RoomDeck] = [hostDeck, guestDeck]) {
   const chosen = run(state, [
     [0, { type: 'deck', deck: decks[0] }],
     [1, { type: 'deck', deck: decks[1] }],
   ]);
-  const uploaded = uploadAll(uploadAll(chosen, 0, decks[0]), 1, decks[1]);
-  return run(uploaded, [
+  return uploadAll(uploadAll(chosen, 0, decks[0]), 1, decks[1]);
+}
+
+/** 雙方都選好牌組、傳完卡圖、按準備好了。 */
+function readied(state = joined(), decks: [RoomDeck, RoomDeck] = [hostDeck, guestDeck]) {
+  return run(uploaded(state, decks), [
     [0, { type: 'ready', ready: true }],
     [1, { type: 'ready', ready: true }],
   ]);
 }
 
 /** 猜完硬幣、勝方選自己先攻，開始對局。 */
-function playing(now = T0 + 100): RoomState {
-  const tossed = run(readied(), [[1, { type: 'callCoin', call: 'heads' }]]);
+function playing(now = T0 + 100, state = readied()): RoomState {
+  const tossed = run(state, [[1, { type: 'callCoin', call: 'heads' }]]);
   return run(tossed, [[tossed.toss!.winner, { type: 'chooseFirst', first: true }]], 2, now);
 }
 
@@ -97,7 +107,7 @@ describe('建房與加入', () => {
 
   it('連線狀態沒變時回傳同一個物件', () => {
     const room = joined();
-    expect(markConnected(room, 0)).toBe(room);
+    expect(markConnected(room, 0, T0 + 50)).toBe(room);
     const left = markDisconnected(room, 1, T0 + 50);
     expect(left.seats[1]?.leftAt).toBe(T0 + 50);
     expect(markDisconnected(left, 1, T0 + 99)).toBe(left);
@@ -357,6 +367,211 @@ describe('對局中', () => {
   });
 });
 
+describe('棋鐘', () => {
+  const MIN = 60 * 1000;
+  const START = T0 + 100;
+
+  /** 房主設好棋鐘，雙方重新準備好，開局。回傳開局後的房間和先攻的一方。 */
+  function clocked(minutes = 10) {
+    const ready = run(uploaded(), [
+      [0, { type: 'clock', minutes }],
+      [0, { type: 'ready', ready: true }],
+      [1, { type: 'ready', ready: true }],
+    ]);
+    const room = playing(START, ready);
+    return { room, first: room.toss!.first!, second: (1 - room.toss!.first!) as Seat };
+  }
+
+  /** 在 at 這個時間點由 seat 執行一個動作。 */
+  function at(state: RoomState, time: number, seat: Seat, action: RoomAction): RoomState {
+    return run(state, [[seat, action]], 3, time);
+  }
+
+  const endTurn: RoomAction = { type: 'op', op: { type: 'endTurn' } };
+  const left = (room: RoomState, seat: Seat, now: number) => clockLeft(room.clock!, seat, now);
+
+  it('預設關閉，開局後也沒有棋鐘', () => {
+    const room = playing();
+    expect(room.clockMinutes).toBeNull();
+    expect(room.clock).toBeNull();
+    expect(roomViewFor(room, 0, timing, T0)).toMatchObject({ clockMinutes: null, clock: null });
+  });
+
+  it('只有房主能在選牌組的階段設定，改了之後雙方都要重新準備', () => {
+    // 雙方都準備好就進入猜硬幣了，所以只讓對手先準備好
+    const waiting = run(joined(), [
+      [0, { type: 'deck', deck: hostDeck }],
+      [1, { type: 'deck', deck: guestDeck }],
+      [1, { type: 'ready', ready: true }],
+    ]);
+    expect(act(waiting, 1, { type: 'clock', minutes: 10 }, seededRng(1), T0)).toEqual({
+      ok: false,
+      error: 'not-allowed',
+    });
+    const set = run(waiting, [[0, { type: 'clock', minutes: 20 }]]);
+    expect(set.clockMinutes).toBe(20);
+    expect(set.seats[1]?.ready).toBe(false);
+    expect(roomViewFor(set, 1, timing, T0).clockMinutes).toBe(20);
+    // 設成一樣的值不算改，不會取消準備
+    const readyAgain = run(set, [[1, { type: 'ready', ready: true }]]);
+    expect(run(readyAgain, [[0, { type: 'clock', minutes: 20 }]]).seats[1]?.ready).toBe(true);
+    expect(run(set, [[0, { type: 'clock', minutes: null }]]).clockMinutes).toBeNull();
+
+    expect(act(readied(), 0, { type: 'clock', minutes: 5 }, seededRng(1), T0)).toEqual({
+      ok: false,
+      error: 'wrong-phase',
+    });
+  });
+
+  it('開局時雙方各有設定的總時間，從先攻的一方開始扣', () => {
+    const { room, first, second } = clocked(10);
+    expect(room.clock).toEqual({
+      remaining: [10 * MIN, 10 * MIN],
+      running: { seat: first, since: START },
+      pausedBy: null,
+    });
+    expect(left(room, first, START + 90_000)).toBe(10 * MIN - 90_000);
+    expect(left(room, second, START + 90_000)).toBe(10 * MIN);
+    expect(roomViewFor(room, second, timing, T0).clock).toEqual(room.clock);
+  });
+
+  it('換手時把用掉的時間記給原本的一方，改扣對手的時間', () => {
+    const { room, first, second } = clocked(10);
+    const turn2 = at(room, START + 30_000, first, endTurn);
+    expect(turn2.clock!.remaining[first]).toBe(10 * MIN - 30_000);
+    expect(turn2.clock!.remaining[second]).toBe(10 * MIN);
+    expect(turn2.clock!.running).toEqual({ seat: second, since: START + 30_000 });
+    const turn3 = at(turn2, START + 75_000, second, endTurn);
+    expect(left(turn3, first, START + 80_000)).toBe(10 * MIN - 30_000 - 5_000);
+    expect(left(turn3, second, START + 80_000)).toBe(10 * MIN - 45_000);
+  });
+
+  it('撤回結束回合，棋鐘也換回來', () => {
+    const { room, first, second } = clocked(10);
+    const turn2 = at(room, START + 30_000, first, endTurn);
+    const undone = at(turn2, START + 40_000, first, { type: 'op', op: { type: 'undo' } });
+    expect(undone.clock!.running).toEqual({ seat: first, since: START + 40_000 });
+    expect(left(undone, second, START + 50_000)).toBe(10 * MIN - 10_000);
+    expect(left(undone, first, START + 50_000)).toBe(10 * MIN - 30_000 - 10_000);
+  });
+
+  it('不換手的操作不會動到棋鐘', () => {
+    const { room, first } = clocked(10);
+    const drawn = at(room, START + 5_000, first, { type: 'op', op: { type: 'draw', count: 1 } });
+    expect(drawn.clock).toBe(room.clock);
+  });
+
+  it('暫停期間不扣時間，雙方都可以暫停和繼續', () => {
+    const { room, first, second } = clocked(10);
+    const paused = at(room, START + 20_000, second, { type: 'pause', paused: true });
+    expect(paused.clock).toMatchObject({ pausedBy: second, running: null });
+    expect(left(paused, first, START + 500_000)).toBe(10 * MIN - 20_000);
+    // 已經暫停了再按一次，不會換成另一方暫停
+    expect(at(paused, START + 30_000, first, { type: 'pause', paused: true })).toBe(paused);
+
+    // 暫停時照樣可以操作，換手之後繼續，就扣新的一方
+    const turn2 = at(paused, START + 100_000, first, endTurn);
+    expect(turn2.clock!.running).toBeNull();
+    const resumed = at(turn2, START + 200_000, first, { type: 'pause', paused: false });
+    expect(resumed.clock).toMatchObject({ pausedBy: null });
+    expect(resumed.clock!.running).toEqual({ seat: second, since: START + 200_000 });
+    expect(left(resumed, second, START + 210_000)).toBe(10 * MIN - 10_000);
+    expect(left(resumed, first, START + 210_000)).toBe(10 * MIN - 20_000);
+  });
+
+  it('沒開棋鐘不能暫停，對局結束後也不行', () => {
+    expect(act(playing(), 0, { type: 'pause', paused: true }, seededRng(1), T0)).toEqual({
+      ok: false,
+      error: 'not-allowed',
+    });
+    const { room, first } = clocked(10);
+    const ended = at(room, START + 1_000, first, { type: 'op', op: { type: 'concede' } });
+    expect(act(ended, first, { type: 'pause', paused: true }, seededRng(1), T0)).toEqual({
+      ok: false,
+      error: 'game-over',
+    });
+  });
+
+  it('有人斷線時棋鐘停下，雙方都回來才接著扣', () => {
+    const { room, first, second } = clocked(10);
+    // 不是輪到的一方斷線，輪到的一方也不扣時間
+    const gone = markDisconnected(room, second, START + 10_000);
+    expect(gone.clock!.running).toBeNull();
+    expect(left(gone, first, START + 70_000)).toBe(10 * MIN - 10_000);
+    const back = markConnected(gone, second, START + 70_000);
+    expect(back.clock!.running).toEqual({ seat: first, since: START + 70_000 });
+    expect(left(back, first, START + 75_000)).toBe(10 * MIN - 15_000);
+
+    // 輪到的一方斷線也一樣
+    const selfGone = markDisconnected(back, first, START + 80_000);
+    const selfBack = markConnected(selfGone, first, START + 150_000);
+    expect(left(selfBack, first, START + 150_000)).toBe(10 * MIN - 20_000);
+  });
+
+  it('暫停中有人斷線又回來，還是維持暫停', () => {
+    const { room, first, second } = clocked(10);
+    const paused = at(room, START + 5_000, first, { type: 'pause', paused: true });
+    const back = markConnected(
+      markDisconnected(paused, second, START + 6_000),
+      second,
+      START + 9_000,
+    );
+    expect(back.clock).toMatchObject({ running: null, pausedBy: first });
+  });
+
+  it('時間到了繼續扣成負的，只提示，對局照常進行', () => {
+    const { room, first } = clocked(1);
+    expect(left(room, first, START + 90_000)).toBe(-30_000);
+    const later = at(room, START + 90_000, first, { type: 'op', op: { type: 'draw', count: 1 } });
+    expect(later.phase).toBe('playing');
+    const turn2 = at(later, START + 95_000, first, endTurn);
+    expect(turn2.clock!.remaining[first]).toBe(-35_000);
+  });
+
+  it('對局結束時棋鐘停下', () => {
+    const { room, first } = clocked(10);
+    const ended = at(room, START + 12_000, first, { type: 'op', op: { type: 'concede' } });
+    expect(ended.phase).toBe('ended');
+    expect(ended.clock!.running).toBeNull();
+    expect(left(ended, first, START + 99_000)).toBe(10 * MIN - 12_000);
+  });
+
+  it('斷線棄權時棋鐘停下', () => {
+    const { room, first, second } = clocked(10);
+    const gone = markDisconnected(room, second, START + 1_000);
+    const result = runDeadlines(gone, START + 1_000 + timing.forfeitMs, timing);
+    if (result.closed) throw new Error('不該關房');
+    expect(result.state.phase).toBe('ended');
+    expect(result.state.clock!.running).toBeNull();
+    expect(result.state.clock!.remaining[first]).toBe(10 * MIN - 1_000);
+  });
+
+  it('再來一局時清掉這一局的棋鐘，設定留著，下一局重新計時', () => {
+    const { room, first } = clocked(10);
+    const ended = at(room, START + 12_000, first, { type: 'op', op: { type: 'concede' } });
+    const lobby = run(ended, [
+      [0, { type: 'rematch' }],
+      [1, { type: 'rematch' }],
+    ]);
+    expect(lobby).toMatchObject({ phase: 'lobby', clockMinutes: 10, clock: null });
+    const ready = run(lobby, [
+      [0, { type: 'ready', ready: true }],
+      [1, { type: 'ready', ready: true }],
+    ]);
+    const next = playing(T0 + 900_000, ready);
+    expect(next.clock!.remaining).toEqual([10 * MIN, 10 * MIN]);
+  });
+
+  it('舊版存的房間沒有棋鐘，讀回來時補上', () => {
+    const raw = JSON.parse(JSON.stringify(joined())) as Partial<RoomState>;
+    delete raw.clockMinutes;
+    delete raw.clock;
+    const restored = restoreRoom(raw as RoomState);
+    expect(restored.clockMinutes).toBeNull();
+    expect(restored.clock).toBeNull();
+  });
+});
+
 describe('投影', () => {
   it('看不到對手手牌的內容', () => {
     const room = playing();
@@ -430,7 +645,7 @@ describe('斷線與關房的期限', () => {
   });
 
   it('重連就取消倒數', () => {
-    const room = markConnected(markDisconnected(playing(), 1, T0 + 5000), 1);
+    const room = markConnected(markDisconnected(playing(), 1, T0 + 5000), 1, T0 + 6000);
     expect(forfeitDeadline(room, 1, timing)).toBeNull();
     expect(nextDeadline(room, timing)).toBeNull();
   });
@@ -439,7 +654,7 @@ describe('斷線與關房的期限', () => {
     const room = newRoom();
     // 剛建房、房主還沒連上，也算離開
     expect(closeDeadline(room, timing)).toBe(T0 + 10000);
-    expect(closeDeadline(markConnected(room, 0), timing)).toBeNull();
+    expect(closeDeadline(markConnected(room, 0, T0), timing)).toBeNull();
 
     const one = markDisconnected(joined(), 0, T0 + 100);
     expect(closeDeadline(one, timing)).toBeNull();

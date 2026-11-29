@@ -114,6 +114,9 @@ export interface HelloMessage {
  * - chooseFirst：猜硬幣的勝方決定自己先攻（true）或後攻（false）。
  * - op：牌桌上的操作。
  * - rematch：對局結束後要再來一局，雙方都按了才開始。
+ * - clock：房主設定棋鐘每人的總時間（分鐘），null 表示關閉。只能在選牌組的階段設定，
+ *   改了之後雙方都要重新按準備好了。
+ * - pause：暫停或繼續棋鐘，雙方都可以按。
  */
 export type RoomAction =
   | { type: 'deck'; deck: RoomDeck | null }
@@ -121,7 +124,13 @@ export type RoomAction =
   | { type: 'callCoin'; call: CoinSide }
   | { type: 'chooseFirst'; first: boolean }
   | { type: 'op'; op: Operation }
-  | { type: 'rematch' };
+  | { type: 'rematch' }
+  | { type: 'clock'; minutes: number | null }
+  | { type: 'pause'; paused: boolean };
+
+/** 棋鐘每人總時間的範圍（分鐘）。 */
+export const CLOCK_MINUTES_MIN = 1;
+export const CLOCK_MINUTES_MAX = 120;
 
 export type ActionMessage = RoomAction & { id: number };
 
@@ -177,6 +186,26 @@ export interface SeatView {
   rematch: boolean;
 }
 
+/**
+ * 一局的棋鐘。remaining 是雙方剩下的時間（毫秒），算到 running.since 為止；
+ * 正在扣時間的一方還要再扣掉 since 之後經過的時間，用 clockLeft 算。
+ * 時間到了繼續往下扣成負的，只提示，不判負。
+ */
+export interface GameClock {
+  remaining: [number, number];
+  /** 正在扣時間的一方和開始扣的時間戳；暫停、有人斷線或對局結束時是 null。 */
+  running: { seat: Seat; since: number } | null;
+  /** 按下暫停的一方；沒有暫停時是 null。 */
+  pausedBy: Seat | null;
+}
+
+/** 某一方在 now 這個時間點還剩多少時間（毫秒），可能是負的。 */
+export function clockLeft(clock: GameClock, seat: Seat, now: number): number {
+  const running = clock.running;
+  const elapsed = running && running.seat === seat ? Math.max(0, now - running.since) : 0;
+  return clock.remaining[seat] - elapsed;
+}
+
 /** 自己的牌組用到的卡圖：總共幾張、房間還缺哪幾張。 */
 export interface UploadView {
   total: number;
@@ -196,6 +225,10 @@ export interface RoomView {
   toss: TossView | null;
   /** 自己的卡圖上傳狀況，只有自己看得到；還沒選牌組時是 null。 */
   upload: UploadView | null;
+  /** 棋鐘每人的總時間（分鐘）；關閉時是 null。 */
+  clockMinutes: number | null;
+  /** 這一局的棋鐘；棋鐘關閉或還沒開局時是 null。 */
+  clock: GameClock | null;
   /** 伺服器送出這則訊息的時間，用來校正倒數。 */
   now: number;
 }
