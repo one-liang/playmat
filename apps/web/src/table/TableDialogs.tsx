@@ -154,12 +154,15 @@ export function ConfirmDialog({
   title,
   text,
   confirm,
+  tone = 'danger',
   onConfirm,
   onClose,
 }: {
   title: string;
   text: string;
   confirm: string;
+  /** danger 用在認輸這類不能反悔的動作。 */
+  tone?: 'danger' | 'primary';
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -174,7 +177,7 @@ export function ConfirmDialog({
             {s.cancel}
           </Button>
           <Button
-            variant="danger"
+            variant={tone}
             onClick={() => {
               onConfirm();
               onClose();
@@ -218,9 +221,12 @@ const TABLE_ROWS: [TableAction, string][] = [
 /** 快捷鍵對照表。區域名稱用目前設定檔的名字。 */
 export function ShortcutsDialog({
   zoneNames,
+  note = s.shortcutsNote,
   onClose,
 }: {
   zoneNames: { hand: string; deck: string; discard: string | null };
+  /** 表格最後的附註：不指定牌的快捷鍵作用在哪一方。 */
+  note?: string;
   onClose: () => void;
 }) {
   const rows = CARD_ROWS.filter(([a]) => a !== 'toDiscard' || zoneNames.discard).map(
@@ -267,7 +273,7 @@ export function ShortcutsDialog({
               </div>
             ))}
           </dl>
-          <p className={styles.note}>{s.shortcutsNote}</p>
+          <p className={styles.note}>{note}</p>
         </section>
       </div>
     </Dialog>

@@ -1,5 +1,5 @@
-import type { Seat, TableProfile } from '@playmat/table-core';
-import { CircleAlert, CircleCheck, Play } from 'lucide-react';
+import type { OpErrorCode, Operation, Seat, TableProfile, TableState } from '@playmat/table-core';
+import { CircleAlert, CircleCheck, Layers, Play, RefreshCw } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { TopBar } from '../app/TopBar';
 import { useCollection } from '../collection/collection-context';
@@ -13,6 +13,7 @@ import { SelectField, TextInput } from '../ui/TextField';
 import { useToast } from '../ui/toast-context';
 import { buildPlayers } from './players';
 import styles from './SoloPage.module.css';
+import { useSoloSession } from './session';
 import { TableScreen } from './TableScreen';
 import { lastChoice, rememberChoice, useSoloGame, type SoloChoice } from './useSoloGame';
 
@@ -22,6 +23,48 @@ function coinSeat(): Seat {
   const buf = new Uint32Array(1);
   crypto.getRandomValues(buf);
   return (buf[0]! % 2) as Seat;
+}
+
+const t = zhTW.table;
+
+/** 單人牌桌的牌桌畫面：雙方都由自己操作，從選單可以替任一方認輸、重來或換牌組。 */
+function SoloTable({
+  state,
+  act,
+  onRestart,
+  onChangeDecks,
+}: {
+  state: TableState;
+  act: (actor: Seat, op: Operation) => OpErrorCode | null;
+  onRestart: () => void;
+  onChangeDecks: () => void;
+}) {
+  const session = useSoloSession(state, act);
+  return (
+    <TableScreen
+      session={session}
+      modeLabel={s.title}
+      concedeSeats={[1, 0]}
+      menuItems={[
+        { id: 'restart', label: t.restart, icon: <RefreshCw size={16} />, onSelect: onRestart },
+        { id: 'decks', label: t.changeDecks, icon: <Layers size={16} />, onSelect: onChangeDecks },
+      ]}
+      resultActions={(close) => (
+        <>
+          <Button variant="ghost" onClick={close}>
+            {t.review}
+          </Button>
+          <Button onClick={onChangeDecks}>{t.changeDecks}</Button>
+          <Button variant="primary" onClick={onRestart}>
+            {t.rematch}
+          </Button>
+        </>
+      )}
+      onLeave={() => {
+        window.location.hash = '#/';
+      }}
+    />
+  );
 }
 
 /** 單人牌桌：還沒開局時選牌組，開局後是牌桌畫面。 */
@@ -61,7 +104,7 @@ export function SoloPage({ profiles = BUILTIN_PROFILES }: { profiles?: readonly 
 
   if (game.state) {
     return (
-      <TableScreen
+      <SoloTable
         key={game.gameId}
         state={game.state}
         act={game.act}

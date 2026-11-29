@@ -14,7 +14,11 @@ export interface LogPanelProps {
   log: LogEntryView[];
   profile: TableProfile;
   names: readonly [string, string];
+  /** 紀錄裡用「你」稱呼的一方；null 時雙方都用暱稱。 */
+  viewer: Seat | null;
   active: Seat;
+  /** 這個畫面能不能替目前回合的一方結束回合。 */
+  canEndTurn: boolean;
   canUndo: boolean;
   onUndo: () => void;
   onEndTurn: () => void;
@@ -27,7 +31,9 @@ export function LogPanel({
   log,
   profile,
   names,
+  viewer,
   active,
+  canEndTurn,
   canUndo,
   onUndo,
   onEndTurn,
@@ -37,12 +43,12 @@ export function LogPanel({
   const listRef = useRef<HTMLOListElement>(null);
   const ctx: LogContext = useMemo(
     () => ({
-      viewer: null,
+      viewer,
       names,
       zones: profile.layout.zones,
       deckZoneId: profile.layout.deckZoneId,
     }),
-    [names, profile],
+    [viewer, names, profile],
   );
 
   // 被撤回的紀錄留著，但變淡並標上「已撤回」
@@ -106,7 +112,7 @@ export function LogPanel({
         <Button
           variant="primary"
           onClick={onEndTurn}
-          disabled={gameOver}
+          disabled={gameOver || !canEndTurn}
           aria-label={fill(s.endTurnFor, { name: names[active] })}
           className={styles.endTurn}
         >

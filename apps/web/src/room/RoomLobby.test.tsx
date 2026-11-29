@@ -1,0 +1,166 @@
+import type { RoomAction, RoomView, SeatView } from '@playmat/table-core';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { CollectionProvider } from '../collection/CollectionProvider';
+import { importFiles } from '../collection/import';
+import { CollectionStore } from '../collection/store';
+import { fakeProcessor, imageFile, uniqueDbName } from '../collection/test-utils';
+import { BASIC_PROFILE } from '../profiles/builtin';
+import { ToastProvider } from '../ui/Toast';
+import type { RoomConnection } from './connection';
+import { RoomLobby } from './RoomLobby';
+
+const seat = (name: string, patch: Partial<SeatView> = {}): SeatView => ({
+  name,
+  connected: true,
+  forfeitAt: null,
+  deck: null,
+  ready: false,
+  rematch: false,
+  ...patch,
+});
+
+const room = (patch: Partial<RoomView> = {}): RoomView => ({
+  code: 'ABC234',
+  profile: BASIC_PROFILE,
+  phase: 'lobby',
+  you: 0,
+  players: [seat('阿哲'), seat('小美')],
+  score: [0, 0],
+  game: 1,
+  toss: null,
+  now: 0,
+  ...patch,
+});
+
+/** 收藏裡放一張帶標籤的卡，組成一副 12 張的牌組。 */
+async function seed() {
+  const dbName = uniqueDbName();
+  const store = await CollectionStore.open(dbName);
+  await importFiles([imageFile('火焰.png')], { store, processor: fakeProcessor() });
+  const [card] = await store.listCards();
+  await store.updateCard(card!.id, { tags: ['基本'] });
+  await store.putDeck({
+    id: 'deck-1',
+    name: '火焰牌組',
+    profileId: 'basic',
+    back: null,
+    cards: [{ cardId: card!.id, count: 12 }],
+    createdAt: 0,
+    updatedAt: 0,
+  });
+  store.close();
+  return { dbName, cardId: card!.id };
+}
+
+function renderLobby(view: RoomView, dbName = uniqueDbName()) {
+  const act = vi.fn((action: RoomAction) => {
+    void action;
+    return Promise.resolve(null);
+  });
+  const connection = { act } as unknown as RoomConnection;
+  const utils = render(
+    <ToastProvider>
+      <CollectionProvider
+        openStore={() => CollectionStore.open(dbName)}
+        createProcessor={() => fakeProcessor()}
+      >
+        <RoomLobby room={view} connection={connection} />
+      </CollectionProvider>
+    </ToastProvider>,
+  );
+  return { act, ...utils };
+}
+
+describe('開局前的房間', () => {
+  it('對手還沒加入時，下一步是分享連結和房間代碼', () => {
+    renderLobby(room({ players: [seat('阿哲'), null] }));
+    expect(screen.getByRole('heading', { name: '把連結傳給對手' })).toBeInTheDocument();
+    expect((screen.getByLabelText('分享連結') as HTMLInputElement).value).toMatch(
+      /#\/room\/ABC234$/,
+    );
+    expect(screen.getByText('等待對手加入')).toBeInTheDocument();
+  });
+
+  it('選牌組時送出每種卡片的張數和標籤，再按準備好了', async () => {
+    const user = userEvent.setup();
+    const { dbName, cardId } = await seed();
+    const { act, rerender } = renderLobby(room(), dbName);
+    expect(screen.getByText('選一副牌組。')).toBeInTheDocument();
+
+    await user.selectOptions(await screen.findByLabelText('牌組'), '火焰牌組（12 張）');
+    expect(act).toHaveBeenCalledWith({
+      type: 'deck',
+      deck: { back: null, cards: [{ cardId, name: '火焰', count: 12, tags: ['基本'] }] },
+    });
+
+    const withDeck = room({
+      players: [seat('阿哲', { deck: { total: 12, ok: true } }), seat('小美')],
+    });
+    rerender(
+      <ToastProvider>
+        <CollectionProvider
+          openStore={() => CollectionStore.open(dbName)}
+          createProcessor={() => fakeProcessor()}
+        >
+          <RoomLobby room={withDeck} connection={{ act } as unknown as RoomConnection} />
+        </CollectionProvider>
+      </ToastProvider>,
+    );
+    expect(screen.getByText('確認牌組後按「準備好了」。')).toBeInTheDocument();
+    expect(screen.getByText('12 張，符合組牌規則')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '準備好了' }));
+    expect(act).toHaveBeenLastCalledWith({ type: 'ready', ready: true });
+  });
+
+  it('雙方都看得到對方的牌組張數和是否符合規則', () => {
+    renderLobby(
+      room({
+        players: [seat('阿哲'), seat('小美', { deck: { total: 58, ok: false }, ready: true })],
+      }),
+    );
+    const theirs = screen.getByRole('region', { name: '小美' });
+    expect(within(theirs).getByText('58 張，不符合組牌規則')).toBeInTheDocument();
+    expect(within(theirs).getByText('準備好了')).toBeInTheDocument();
+  });
+
+  it('猜硬幣：只有加入的一方看得到正反面按鈕', async () => {
+    const user = userEvent.setup();
+    const { act } = renderLobby(room({ phase: 'toss', you: 1 }));
+    await user.click(screen.getByRole('button', { name: '猜正面' }));
+    expect(act).toHaveBeenCalledWith({ type: 'callCoin', call: 'heads' });
+  });
+
+  it('猜硬幣：房主只看到等待', () => {
+    renderLobby(room({ phase: 'toss', you: 0 }));
+    expect(screen.getByText('等待小美猜硬幣。')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '猜正面' })).not.toBeInTheDocument();
+  });
+
+  it('猜中的一方選先攻或後攻，畫面寫出猜硬幣的結果', async () => {
+    const user = userEvent.setup();
+    const { act } = renderLobby(
+      room({
+        phase: 'choose',
+        you: 1,
+        toss: { caller: 1, call: 'tails', result: 'tails', winner: 1, first: null },
+      }),
+    );
+    expect(screen.getByText('你猜反面，硬幣是反面。')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '後攻' }));
+    expect(act).toHaveBeenCalledWith({ type: 'chooseFirst', first: false });
+  });
+
+  it('猜錯的一方等對手選', () => {
+    renderLobby(
+      room({
+        phase: 'choose',
+        you: 1,
+        toss: { caller: 1, call: 'heads', result: 'tails', winner: 0, first: null },
+      }),
+    );
+    expect(screen.getByText('等待阿哲選先攻或後攻。')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '先攻' })).not.toBeInTheDocument();
+  });
+});
