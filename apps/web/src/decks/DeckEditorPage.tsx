@@ -25,7 +25,8 @@ import { CardImage } from '../collection/CardImage';
 import { useCollection } from '../collection/collection-context';
 import { collectTags, filterCards } from '../collection/filter';
 import type { CardRecord, DeckRecord } from '../collection/types';
-import { BUILTIN_PROFILES, findProfile } from '../profiles/builtin';
+import { findProfile } from '../profiles/builtin';
+import { useProfiles } from '../profiles/useProfiles';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
 import { Button } from '../ui/Button';
@@ -43,7 +44,9 @@ export interface DeckEditorPageProps {
   profiles?: readonly TableProfile[];
 }
 
-export function DeckEditorPage({ deckId, profiles = BUILTIN_PROFILES }: DeckEditorPageProps) {
+export function DeckEditorPage({ deckId, profiles: given }: DeckEditorPageProps) {
+  const all = useProfiles();
+  const profiles = given ?? all;
   const { status, decks } = useCollection();
   const deck = decks.find((d) => d.id === deckId);
   return (

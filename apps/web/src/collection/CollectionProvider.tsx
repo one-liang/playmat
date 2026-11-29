@@ -1,4 +1,6 @@
+import type { TableProfile } from '@playmat/table-core';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { BASIC_PROFILE } from '../profiles/builtin';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
 import { useToast } from '../ui/toast-context';
@@ -6,7 +8,7 @@ import { CollectionContext, type CollectionValue, type ImportProgress } from './
 import { importFiles as runImport, type ImportSummary } from './import';
 import { createDefaultProcessor, defaultConcurrency } from './processor';
 import { CollectionStore, requestPersistentStorage } from './store';
-import type { CardPatch, CardRecord, DeckRecord, ImageProcessor } from './types';
+import type { CardPatch, CardRecord, DeckRecord, ImageProcessor, ProfileRecord } from './types';
 
 const s = zhTW.collection;
 /** 匯入時多久把新卡片和進度更新到畫面上一次。 */
@@ -29,6 +31,7 @@ export function CollectionProvider({
   const [status, setStatus] = useState<CollectionValue['status']>('loading');
   const [cards, setCards] = useState<CardRecord[]>([]);
   const [decks, setDecks] = useState<DeckRecord[]>([]);
+  const [profiles, setProfiles] = useState<ProfileRecord[]>([]);
   const [importing, setImporting] = useState<ImportProgress | null>(null);
   const storeRef = useRef<CollectionStore | null>(null);
   const processorRef = useRef<ImageProcessor | null>(null);
@@ -46,11 +49,16 @@ export function CollectionProvider({
       .then(async (store) => {
         opened = store;
         if (cancelled) return store.close();
-        const [list, deckList] = await Promise.all([store.listCards(), store.listDecks()]);
+        const [list, deckList, profileList] = await Promise.all([
+          store.listCards(),
+          store.listDecks(),
+          store.listProfiles(),
+        ]);
         if (cancelled) return;
         storeRef.current = store;
         setCards(list);
         setDecks(deckList);
+        setProfiles(profileList);
         setStatus('ready');
       })
       .catch(() => {
@@ -212,6 +220,36 @@ export function CollectionProvider({
     return next;
   }, []);
 
+  const createProfile = useCallback(async (from: TableProfile, name: string) => {
+    const now = Date.now();
+    const copy = JSON.parse(JSON.stringify(from)) as TableProfile;
+    const profile = await requireStore().putProfile({
+      id: crypto.randomUUID(),
+      name,
+      layout: copy.layout,
+      deckRules: copy.deckRules,
+      setup: copy.setup,
+      createdAt: now,
+      updatedAt: now,
+    });
+    setProfiles((list) => [...list, profile]);
+    return profile;
+  }, []);
+
+  const saveProfile = useCallback(async (profile: ProfileRecord) => {
+    setProfiles((list) => list.map((p) => (p.id === profile.id ? profile : p)));
+    return requireStore().putProfile(profile);
+  }, []);
+
+  const deleteProfile = useCallback(async (id: string) => {
+    const changed = await requireStore().deleteProfile(id, BASIC_PROFILE.id);
+    setProfiles((list) => list.filter((p) => p.id !== id));
+    if (changed.length > 0) {
+      const byId = new Map(changed.map((d) => [d.id, d]));
+      setDecks((list) => list.map((d) => byId.get(d.id) ?? d));
+    }
+  }, []);
+
   const loadImage = useCallback(async (imageId: string) => {
     if (urls.current.has(imageId)) return urls.current.get(imageId) ?? null;
     const blob = await storeRef.current?.getImage(imageId);
@@ -233,6 +271,7 @@ export function CollectionProvider({
       status,
       cards,
       decks,
+      profiles,
       importing,
       importFiles,
       stopImport,
@@ -242,6 +281,9 @@ export function CollectionProvider({
       saveDeck,
       deleteDeck,
       setDeckBack,
+      createProfile,
+      saveProfile,
+      deleteProfile,
       loadImage,
       peekImage,
       readImage,
@@ -250,6 +292,7 @@ export function CollectionProvider({
       status,
       cards,
       decks,
+      profiles,
       importing,
       importFiles,
       stopImport,
@@ -259,6 +302,9 @@ export function CollectionProvider({
       saveDeck,
       deleteDeck,
       setDeckBack,
+      createProfile,
+      saveProfile,
+      deleteProfile,
       loadImage,
       peekImage,
       readImage,

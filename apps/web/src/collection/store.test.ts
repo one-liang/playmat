@@ -1,5 +1,7 @@
 import 'fake-indexeddb/auto';
+import { openDB } from 'idb';
 import { describe, expect, it } from 'vitest';
+import { BASIC_PROFILE } from '../profiles/builtin';
 import { importFiles } from './import';
 import { CollectionStore } from './store';
 import { fakeProcessor, imageFile, uniqueDbName } from './test-utils';
@@ -112,17 +114,17 @@ describe('CollectionStore', () => {
   });
 });
 
-describe('牌組', () => {
-  const deck = (cards: { cardId: string; count: number }[]) => ({
-    id: crypto.randomUUID(),
-    name: ' 火焰牌組 ',
-    profileId: 'basic',
-    back: null,
-    cards,
-    createdAt: Date.now(),
-    updatedAt: 0,
-  });
+const deck = (cards: { cardId: string; count: number }[]) => ({
+  id: crypto.randomUUID(),
+  name: ' 火焰牌組 ',
+  profileId: 'basic',
+  back: null,
+  cards,
+  createdAt: Date.now(),
+  updatedAt: 0,
+});
 
+describe('牌組', () => {
   it('存檔時去掉張數 0 的項目和卡名前後空白，重新打開還在', async () => {
     const { name, store } = await freshStore();
     await importFiles([imageFile('火焰.png'), imageFile('流水.png')], {
@@ -184,5 +186,56 @@ describe('牌組', () => {
     expect(await store.getImage(back.imageId)).not.toBeNull();
     await store.deleteDeck(b.id);
     expect(await store.getImage(back.imageId)).toBeNull();
+  });
+});
+
+describe('自訂設定檔', () => {
+  const profile = (name: string) => ({
+    ...BASIC_PROFILE,
+    id: crypto.randomUUID(),
+    name,
+    createdAt: Date.now(),
+    updatedAt: 0,
+  });
+
+  it('存檔時去掉名稱前後空白，名稱空白時保留原本的；重新打開還在', async () => {
+    const { name, store } = await freshStore();
+    const saved = await store.putProfile(profile('  我的設定檔 '));
+    expect(saved.name).toBe('我的設定檔');
+    expect((await store.putProfile({ ...saved, name: '   ' })).name).toBe('   ');
+    store.close();
+    const reopened = await CollectionStore.open(name);
+    expect((await reopened.listProfiles()).map((p) => p.id)).toEqual([saved.id]);
+  });
+
+  it('刪除設定檔時，原本用它的牌組改用指定的設定檔', async () => {
+    const { store } = await freshStore();
+    const custom = await store.putProfile(profile('自訂'));
+    const using = await store.putDeck({ ...deck([]), profileId: custom.id });
+    const other = await store.putDeck(deck([]));
+    const changed = await store.deleteProfile(custom.id, 'basic');
+    expect(changed.map((d) => d.id)).toEqual([using.id]);
+    const decks = await store.listDecks();
+    expect(decks.find((d) => d.id === using.id)?.profileId).toBe('basic');
+    expect(decks.find((d) => d.id === other.id)?.profileId).toBe(other.profileId);
+    expect(await store.listProfiles()).toEqual([]);
+  });
+
+  it('從舊版資料庫升級，原本的牌組還在', async () => {
+    const name = uniqueDbName();
+    const old = await openDB(name, 2, {
+      upgrade(db) {
+        const cards = db.createObjectStore('cards', { keyPath: 'id' });
+        cards.createIndex('by-image', 'imageId', { unique: true });
+        cards.createIndex('by-source', 'sourceHash');
+        db.createObjectStore('images', { keyPath: 'id' });
+        db.createObjectStore('decks', { keyPath: 'id' });
+      },
+    });
+    await old.put('decks', deck([]));
+    old.close();
+    const store = await CollectionStore.open(name);
+    expect(await store.listDecks()).toHaveLength(1);
+    expect(await store.listProfiles()).toEqual([]);
   });
 });

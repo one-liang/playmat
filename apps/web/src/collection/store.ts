@@ -1,6 +1,13 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction } from 'idb';
 import { normalizeTags } from './text';
-import type { CardPatch, CardRecord, DeckRecord, ImageRecord, ProcessedImage } from './types';
+import type {
+  CardPatch,
+  CardRecord,
+  DeckRecord,
+  ImageRecord,
+  ProcessedImage,
+  ProfileRecord,
+} from './types';
 
 interface CollectionSchema extends DBSchema {
   cards: {
@@ -16,16 +23,21 @@ interface CollectionSchema extends DBSchema {
     key: string;
     value: DeckRecord;
   };
+  profiles: {
+    key: string;
+    value: ProfileRecord;
+  };
 }
 
-type StoreName = 'cards' | 'images' | 'decks';
-type WriteTx = IDBPTransaction<CollectionSchema, StoreName[], 'readwrite'>;
+/** 會動到卡圖的交易：刪卡片、刪牌組、換牌背。 */
+type WriteTx = IDBPTransaction<CollectionSchema, ('cards' | 'images' | 'decks')[], 'readwrite'>;
 
 export const DEFAULT_DB_NAME = 'playmat';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 /**
- * 收藏存在瀏覽器的 IndexedDB：cards 放卡片資料，images 放卡圖和自訂牌背，decks 放牌組。
+ * 收藏存在瀏覽器的 IndexedDB：cards 放卡片資料，images 放卡圖和自訂牌背，decks 放牌組，
+ * profiles 放自訂的牌桌設定檔。
  */
 export class CollectionStore {
   private constructor(private readonly db: IDBPDatabase<CollectionSchema>) {}
@@ -40,6 +52,7 @@ export class CollectionStore {
           db.createObjectStore('images', { keyPath: 'id' });
         }
         if (oldVersion < 2) db.createObjectStore('decks', { keyPath: 'id' });
+        if (oldVersion < 3) db.createObjectStore('profiles', { keyPath: 'id' });
       },
     });
     return new CollectionStore(db);
@@ -172,6 +185,37 @@ export class CollectionStore {
     if (deck.back && deck.back !== next.back) await releaseImage(tx, deck.back);
     await tx.done;
     return next;
+  }
+
+  async listProfiles(): Promise<ProfileRecord[]> {
+    const profiles = await this.db.getAll('profiles');
+    return profiles.sort((a, b) => a.createdAt - b.createdAt);
+  }
+
+  /** 新增或更新自訂設定檔，名稱空白時保留原本的名稱。 */
+  async putProfile(profile: ProfileRecord): Promise<ProfileRecord> {
+    const next: ProfileRecord = {
+      ...profile,
+      name: profile.name.normalize('NFC').trim() || profile.name,
+      updatedAt: Date.now(),
+    };
+    await this.db.put('profiles', next);
+    return next;
+  }
+
+  /** 刪除自訂設定檔；原本用它的牌組改成 fallbackId。回傳改過的牌組。 */
+  async deleteProfile(id: string, fallbackId: string): Promise<DeckRecord[]> {
+    const tx = this.db.transaction(['profiles', 'decks'], 'readwrite');
+    await tx.objectStore('profiles').delete(id);
+    const changed: DeckRecord[] = [];
+    for (const deck of await tx.objectStore('decks').getAll()) {
+      if (deck.profileId !== id) continue;
+      const next = { ...deck, profileId: fallbackId };
+      changed.push(next);
+      await tx.objectStore('decks').put(next);
+    }
+    await tx.done;
+    return changed;
   }
 }
 

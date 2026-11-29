@@ -5,7 +5,8 @@ import { TopBar } from '../app/TopBar';
 import { useCollection } from '../collection/collection-context';
 import type { CardRecord, DeckRecord } from '../collection/types';
 import { checkDeckRecord, deckTotal, failedRules } from '../decks/deck-utils';
-import { BUILTIN_PROFILES, findProfile } from '../profiles/builtin';
+import { findProfile } from '../profiles/builtin';
+import { useProfiles } from '../profiles/useProfiles';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
 import { Button } from '../ui/Button';
@@ -68,7 +69,9 @@ function SoloTable({
 }
 
 /** 單人牌桌：還沒開局時選牌組，開局後是牌桌畫面。 */
-export function SoloPage({ profiles = BUILTIN_PROFILES }: { profiles?: readonly TableProfile[] }) {
+export function SoloPage({ profiles: given }: { profiles?: readonly TableProfile[] }) {
+  const all = useProfiles();
+  const profiles = given ?? all;
   const game = useSoloGame();
   const toast = useToast();
   const { status, cards, decks } = useCollection();

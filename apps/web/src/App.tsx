@@ -3,6 +3,8 @@ import { CollectionPage } from './collection/CollectionPage';
 import { CollectionProvider, type CollectionProviderProps } from './collection/CollectionProvider';
 import { DeckEditorPage } from './decks/DeckEditorPage';
 import { DeckListPage } from './decks/DeckListPage';
+import { ProfileEditorPage } from './profiles/ProfileEditorPage';
+import { ProfileListPage } from './profiles/ProfileListPage';
 import { HomePage } from './room/HomePage';
 import { RoomPage } from './room/RoomPage';
 import { SoloPage } from './table/SoloPage';
@@ -22,6 +24,8 @@ function useHash() {
 function Route({ hash }: { hash: string }) {
   const deck = /^#\/decks\/([\w-]+)$/.exec(hash);
   if (deck) return <DeckEditorPage deckId={deck[1]!} />;
+  const profile = /^#\/profiles\/([\w-]+)$/.exec(hash);
+  if (profile) return <ProfileEditorPage key={profile[1]} profileId={profile[1]!} />;
   const room = /^#\/room\/([\w-]+)$/.exec(hash);
   if (room) return <RoomPage key={room[1]} code={room[1]!} />;
   switch (hash) {
@@ -29,6 +33,8 @@ function Route({ hash }: { hash: string }) {
       return <CollectionPage />;
     case '#/decks':
       return <DeckListPage />;
+    case '#/profiles':
+      return <ProfileListPage />;
     case '#/play':
       return <SoloPage />;
     case '#/components':
