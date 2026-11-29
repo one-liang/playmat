@@ -92,6 +92,15 @@ interface PointerSession {
   timer: number | undefined;
 }
 
+/** 工具列上額外的按鈕，例如連線對戰的暫停棋鐘。 */
+export interface ToolAction {
+  key: string;
+  label: string;
+  icon: ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+}
+
 export interface TableScreenProps {
   session: TableSession;
   /** 工具列上產品名旁邊的模式說明，例如「單人牌桌」或房間代碼和比分。 */
@@ -111,6 +120,10 @@ export interface TableScreenProps {
   notice?: ReactNode;
   /** 快捷鍵說明最後的附註。 */
   shortcutsNote?: string;
+  /** 名牌上暱稱後面的補充，例如連線對戰的棋鐘。 */
+  plateExtra?: (seat: Seat) => ReactNode;
+  /** 工具列上擲硬幣、擲骰子前面的額外按鈕。 */
+  extraTools?: readonly ToolAction[];
 }
 
 /** 牌桌畫面：上方工具列，中間牌墊與雙方手牌，右側對戰紀錄。單人牌桌和連線對戰共用。 */
@@ -125,6 +138,8 @@ export function TableScreen({
   onLeave,
   notice,
   shortcutsNote,
+  plateExtra,
+  extraTools = [],
 }: TableScreenProps) {
   const toast = useToast();
   const { profile, sides, log, bottom, controls, undoBy, act, defaultActor } = session;
@@ -707,6 +722,18 @@ export function TableScreen({
           </div>
           <span className={styles.turn}>{fill(s.turn, { n: session.turn.number })}</span>
           <div className={styles.tools}>
+            {extraTools.map((tool) => (
+              <Button
+                key={tool.key}
+                size="sm"
+                variant="ghost"
+                icon={tool.icon}
+                onClick={tool.onClick}
+                disabled={tool.disabled}
+              >
+                <span className={styles.toolLabel}>{tool.label}</span>
+              </Button>
+            ))}
             <Button
               size="sm"
               variant="ghost"
@@ -785,7 +812,7 @@ export function TableScreen({
             }}
           >
             {hand && <HandDock seat={top} zone={hand} position="top" />}
-            <Nameplate seat={top} handZone={hand} />
+            <Nameplate seat={top} handZone={hand} extra={plateExtra?.(top)} />
             <div className={styles.halves}>
               <PlayerMat seat={top} mat={mat} />
               <div className={styles.centerLine} aria-hidden />
@@ -826,7 +853,7 @@ export function TableScreen({
                 <RollBadge roll={roll} names={names} onDismiss={() => setRollDismissed(roll.seq)} />
               )}
             </div>
-            <Nameplate seat={bottom} handZone={hand} />
+            <Nameplate seat={bottom} handZone={hand} extra={plateExtra?.(bottom)} />
             {hand && <HandDock seat={bottom} zone={hand} position="bottom" />}
           </main>
           <div className={[styles.side, logOpen ? styles.sideOpen : ''].join(' ')}>{logPanel}</div>

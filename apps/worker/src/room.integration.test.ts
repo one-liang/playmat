@@ -238,9 +238,12 @@ async function lobby() {
   return { hostTicket, guestTicket, host, guest };
 }
 
-/** 選牌組、準備好了、傳卡圖、猜硬幣、勝方選自己先攻。 */
-async function startGame() {
+/** 選牌組、準備好了、傳卡圖、猜硬幣、勝方選自己先攻。給了 clockMinutes 就先由房主設定棋鐘。 */
+async function startGame(options: { clockMinutes?: number } = {}) {
   const { hostTicket, guestTicket, host, guest } = await lobby();
+  if (options.clockMinutes) {
+    expect(await host.act({ type: 'clock', minutes: options.clockMinutes })).toBeNull();
+  }
   expect(await host.act({ type: 'ready', ready: true })).toBeNull();
   expect(await guest.act({ type: 'ready', ready: true })).toBeNull();
   await host.uploadAll(hostImages);
@@ -251,11 +254,11 @@ async function startGame() {
   const room = await host.room((r) => r.phase === 'choose');
   const winner = room.toss!.winner === 0 ? host : guest;
   expect(await winner.act({ type: 'chooseFirst', first: true })).toBeNull();
-  await host.room((r) => r.phase === 'playing');
+  const started = await host.room((r) => r.phase === 'playing');
   await guest.room((r) => r.phase === 'playing');
   const hostTable = await host.table();
   const guestTable = await guest.table();
-  return { hostTicket, guestTicket, host, guest, hostTable, guestTable };
+  return { hostTicket, guestTicket, host, guest, hostTable, guestTable, started };
 }
 
 describe('建房與加入', () => {
@@ -505,6 +508,45 @@ describe('卡圖', () => {
     guest.sendRaw({ type: 'images', ids: [images.hostBack.id, images.fire.id] });
     expect((await guest.next('imagesMissing')).ids).toHaveLength(2);
     expect(guest.frames).toEqual([]);
+  });
+});
+
+describe('棋鐘', () => {
+  it('只有房主能設定，雙方都看得到', async () => {
+    const { host, guest } = await lobby();
+    expect(await guest.act({ type: 'clock', minutes: 10 })).toBe('not-allowed');
+    expect(await host.act({ type: 'clock', minutes: 15 })).toBeNull();
+    expect((await guest.room((r) => r.clockMinutes !== null)).clockMinutes).toBe(15);
+  });
+
+  it('開局後扣先攻的時間，換手、暫停、斷線時雙方都收到新的棋鐘', async () => {
+    const { host, guest, guestTicket, started } = await startGame({ clockMinutes: 5 });
+    const first = started.toss!.first!;
+    const second = first === 0 ? 1 : 0;
+    const total = 5 * 60 * 1000;
+    expect(started.clock).toMatchObject({ remaining: [total, total], pausedBy: null });
+    expect(started.clock!.running?.seat).toBe(first);
+
+    // 換手：牌桌操作也要把房間狀態推給雙方
+    const firstClient = first === 0 ? host : guest;
+    expect(await firstClient.act({ type: 'op', op: { type: 'endTurn' } })).toBeNull();
+    const switched = await guest.room((r) => r.clock?.running?.seat === second);
+    expect(switched.clock!.remaining[first]).toBeLessThan(total);
+    await host.room((r) => r.clock?.running?.seat === second);
+
+    expect(await guest.act({ type: 'pause', paused: true })).toBeNull();
+    const paused = await host.room((r) => r.clock?.pausedBy === 1);
+    expect(paused.clock!.running).toBeNull();
+    expect(await host.act({ type: 'pause', paused: false })).toBeNull();
+    await guest.room((r) => r.clock?.running?.seat === second);
+
+    // 斷線時停下，回來接著扣
+    guest.close();
+    const away = await host.room((r) => r.players[1]?.connected === false);
+    expect(away.clock!.running).toBeNull();
+    await Client.connect(guestTicket);
+    const back = await host.room((r) => r.players[1]?.connected === true);
+    expect(back.clock!.running?.seat).toBe(second);
   });
 });
 

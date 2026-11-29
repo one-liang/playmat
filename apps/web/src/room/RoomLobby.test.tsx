@@ -33,6 +33,8 @@ const room = (patch: Partial<RoomView> = {}): RoomView => ({
   game: 1,
   toss: null,
   upload: null,
+  clockMinutes: null,
+  clock: null,
   now: 0,
   ...patch,
 });
@@ -68,23 +70,53 @@ function renderLobby(
   });
   const onRetryUpload = vi.fn();
   const connection = { act } as unknown as RoomConnection;
-  const utils = render(
+  const tree = (next: RoomView) => (
     <ToastProvider>
       <CollectionProvider
         openStore={() => CollectionStore.open(dbName)}
         createProcessor={() => fakeProcessor()}
       >
         <RoomLobby
-          room={view}
+          room={next}
           connection={connection}
           uploadProblem={uploadProblem}
           onRetryUpload={onRetryUpload}
         />
       </CollectionProvider>
-    </ToastProvider>,
+    </ToastProvider>
   );
-  return { act, onRetryUpload, ...utils };
+  const utils = render(tree(view));
+  /** 伺服器送來新的房間狀態。 */
+  const update = (next: RoomView) => utils.rerender(tree(next));
+  return { act, onRetryUpload, update, ...utils };
 }
+
+describe('棋鐘設定', () => {
+  it('房主在選牌組的階段設定棋鐘', async () => {
+    const user = userEvent.setup();
+    const { act } = renderLobby(room());
+    const picker = screen.getByRole('combobox', { name: '棋鐘' });
+    expect(picker).toHaveValue('');
+    expect(within(picker).getByRole('option', { name: '關閉' })).toBeInTheDocument();
+    await user.selectOptions(picker, '每人 20 分鐘');
+    expect(act).toHaveBeenCalledWith({ type: 'clock', minutes: 20 });
+  });
+
+  it('對手只看得到設定；房主改了會跳出提示', () => {
+    const { update } = renderLobby(room({ you: 1 }));
+    expect(screen.queryByRole('combobox', { name: '棋鐘' })).not.toBeInTheDocument();
+    expect(screen.getByText('棋鐘：關閉')).toBeInTheDocument();
+    update(room({ you: 1, clockMinutes: 20 }));
+    expect(screen.getByText('棋鐘：每人 20 分鐘')).toBeInTheDocument();
+    expect(screen.getByText('阿哲把棋鐘改成每人 20 分鐘。')).toBeInTheDocument();
+  });
+
+  it('猜硬幣之後房主也不能再改', () => {
+    renderLobby(room({ phase: 'toss', clockMinutes: 30 }));
+    expect(screen.queryByRole('combobox', { name: '棋鐘' })).not.toBeInTheDocument();
+    expect(screen.getByText('棋鐘：每人 30 分鐘')).toBeInTheDocument();
+  });
+});
 
 describe('開局前的房間', () => {
   it('對手還沒加入時，下一步是分享連結和房間代碼', () => {

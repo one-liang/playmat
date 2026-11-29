@@ -107,6 +107,21 @@
   font-weight: var(--weight-strong);
 }
 
+.headerSide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-6);
+}
+
+.headerSide:empty {
+  display: none;
+}
+
+.clockPicker {
+  width: 11rem;
+}
+
 /* 下一步：整個房間頁唯一需要注意的地方 */
 .step {
   display: flex;
@@ -347,6 +362,29 @@
 }
 
 /* 牌桌上方的提示：對手斷線倒數、對局結束 */
+/* 名牌上的棋鐘：平常是次要文字，正在扣的一方亮起來，超時改用警示色 */
+.clock {
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25rem;
+  white-space: nowrap;
+}
+
+.clockRunning {
+  border-color: var(--line-strong);
+  color: var(--text);
+  font-weight: var(--weight-strong);
+}
+
+.clockOverdue {
+  border-color: var(--danger);
+  color: var(--danger-text);
+}
+
 .notice {
   position: absolute;
   top: var(--space-2);

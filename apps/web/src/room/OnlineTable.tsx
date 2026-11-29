@@ -1,16 +1,19 @@
-import type { Operation, PlayerView, RoomView } from '@playmat/table-core';
-import { useCallback, useState } from 'react';
+import type { Operation, PlayerView, RoomView, Seat } from '@playmat/table-core';
+import { Pause, Play } from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
 import { useOnlineSession } from '../table/session';
 import { other } from '../table/solo';
 import { ConfirmDialog } from '../table/TableDialogs';
-import { TableScreen } from '../table/TableScreen';
+import { TableScreen, type ToolAction } from '../table/TableScreen';
 import { Button } from '../ui/Button';
 import { useToast } from '../ui/toast-context';
 import type { RoomConnection } from './connection';
 import styles from './Room.module.css';
+import { SeatClock } from './RoomClock';
 import { actionErrorText, formatLeft, useNow } from './useRoom';
+import { useTimeUpToast } from './useTimeUpToast';
 
 const r = zhTW.room;
 const t = zhTW.table;
@@ -19,7 +22,10 @@ function goHome() {
   window.location.hash = '#/';
 }
 
-/** 連線對戰的牌桌：只能操作自己，對手斷線時顯示倒數，結束後雙方按「再來一局」回到選牌組。 */
+/**
+ * 連線對戰的牌桌：只能操作自己，對手斷線時顯示倒數，結束後雙方按「再來一局」回到選牌組。
+ * 開了棋鐘時，名牌上顯示雙方剩下的時間，工具列可以暫停。
+ */
 export function OnlineTable({
   room,
   view,
@@ -57,6 +63,36 @@ export function OnlineTable({
   const countdown = !ended && them && !them.connected && them.forfeitAt !== null;
   const now = useNow(Boolean(countdown));
 
+  const clock = room.clock;
+  const name0 = room.players[0]?.name ?? '';
+  const name1 = room.players[1]?.name ?? '';
+  const names = useMemo(() => [name0, name1] as const, [name0, name1]);
+  useTimeUpToast(clock, clockOffset, you, names);
+  const plateExtra = useCallback(
+    (seat: Seat) =>
+      clock && <SeatClock clock={clock} seat={seat} name={names[seat]} clockOffset={clockOffset} />,
+    [clock, names, clockOffset],
+  );
+  const setPaused = useCallback(
+    async (paused: boolean) => {
+      const result = await connection.act({ type: 'pause', paused });
+      if (result) toast({ tone: 'error', message: actionErrorText(result), duration: 5000 });
+    },
+    [connection, toast],
+  );
+  const pausedBy = clock?.pausedBy ?? null;
+  const extraTools: ToolAction[] =
+    clock && !ended
+      ? [
+          {
+            key: 'clock',
+            label: pausedBy === null ? r.clockPause : r.clockResume,
+            icon: pausedBy === null ? <Pause size={16} /> : <Play size={16} />,
+            onClick: () => void setPaused(pausedBy === null),
+          },
+        ]
+      : [];
+
   const rematchStatus = askedRematch
     ? fill(r.rematchWaiting, { name: them?.name ?? '' })
     : them?.rematch
@@ -85,11 +121,22 @@ export function OnlineTable({
     notice = (
       <div className={styles.notice} role="status">
         <span>
-          {fill(r.opponentGone, {
+          {fill(clock ? r.opponentGoneClock : r.opponentGone, {
             name: them.name,
             time: formatLeft(them.forfeitAt! - (now + clockOffset)),
           })}
         </span>
+      </div>
+    );
+  } else if (pausedBy !== null) {
+    notice = (
+      <div className={styles.notice} role="status">
+        <span>
+          {pausedBy === you ? r.clockPausedYou : fill(r.clockPausedBy, { name: names[pausedBy] })}
+        </span>
+        <Button size="sm" onClick={() => void setPaused(false)}>
+          {r.clockResume}
+        </Button>
       </div>
     );
   }
@@ -131,6 +178,8 @@ export function OnlineTable({
         onLeave={() => (room.phase === 'playing' ? setLeaving(true) : goHome())}
         notice={notice}
         shortcutsNote={r.shortcutsNote}
+        plateExtra={plateExtra}
+        extraTools={extraTools}
       />
       {leaving && (
         <ConfirmDialog

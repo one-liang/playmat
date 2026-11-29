@@ -13,6 +13,7 @@ import {
   projectFor,
   runSetup,
   type ActionError,
+  type GameClock,
   type PlayerInput,
   type PlayerView,
   type RoomAction,
@@ -66,6 +67,10 @@ export interface RoomState {
   /** 這一局開始的時間；斷線棄權的倒數最早從這時開始算。 */
   startedAt: number | null;
   table: TableState | null;
+  /** 棋鐘每人的總時間（分鐘）；關閉時是 null。房主在選牌組的階段設定，整個房間沿用。 */
+  clockMinutes: number | null;
+  /** 這一局的棋鐘；棋鐘關閉或還沒開局時是 null。 */
+  clock: GameClock | null;
 }
 
 const other = (seat: Seat): Seat => (seat === 0 ? 1 : 0);
@@ -74,10 +79,15 @@ function newSeat(name: string, tokenHash: string, now: number): SeatState {
   return { name, tokenHash, deck: null, ready: false, rematch: false, leftAt: now, images: [] };
 }
 
-/** 從 SQLite 讀回來的房間。舊版存的資料沒有 images，補上空的。 */
+/** 從 SQLite 讀回來的房間。舊版存的資料沒有卡圖和棋鐘，補上空的。 */
 export function restoreRoom(data: RoomState): RoomState {
   const seats = data.seats.map((s) => (s ? { ...s, images: s.images ?? [] } : s));
-  return { ...data, seats: seats as RoomState['seats'] };
+  return {
+    ...data,
+    seats: seats as RoomState['seats'],
+    clockMinutes: data.clockMinutes ?? null,
+    clock: data.clock ?? null,
+  };
 }
 
 export function createRoom(input: {
@@ -99,6 +109,8 @@ export function createRoom(input: {
     toss: null,
     startedAt: null,
     table: null,
+    clockMinutes: null,
+    clock: null,
   };
 }
 
@@ -128,15 +140,54 @@ function updateSeat(state: RoomState, seat: Seat, patch: Partial<SeatState>): Ro
   return { ...state, seats };
 }
 
-/** 這位玩家連上了。原本就在線上時回傳同一個物件，呼叫端可以據此省下一次寫入。 */
-export function markConnected(state: RoomState, seat: Seat): RoomState {
-  return state.seats[seat]?.leftAt === null ? state : updateSeat(state, seat, { leftAt: null });
+/**
+ * 這位玩家連上了。原本就在線上時回傳同一個物件，呼叫端可以據此省下一次寫入。
+ * 雙方都回到線上時，棋鐘接著走。
+ */
+export function markConnected(state: RoomState, seat: Seat, now: number): RoomState {
+  if (state.seats[seat]?.leftAt === null) return state;
+  return syncClock(updateSeat(state, seat, { leftAt: null }), now);
 }
 
-/** 這位玩家的最後一條連線斷了。 */
+/** 這位玩家的最後一條連線斷了。有人斷線時棋鐘先停，不扣任何一方的時間。 */
 export function markDisconnected(state: RoomState, seat: Seat, now: number): RoomState {
   const current = state.seats[seat];
-  return !current || current.leftAt !== null ? state : updateSeat(state, seat, { leftAt: now });
+  if (!current || current.leftAt !== null) return state;
+  return syncClock(updateSeat(state, seat, { leftAt: now }), now);
+}
+
+// ---- 棋鐘 ----
+
+/** 現在該扣誰的時間：對局中、還沒分出結果、沒有暫停、雙方都在線上，就扣輪到的一方。 */
+function clockRunner(state: RoomState): Seat | null {
+  const { clock, table } = state;
+  if (!clock || state.phase !== 'playing' || !table || table.result) return null;
+  if (clock.pausedBy !== null) return null;
+  if (state.seats.some((s) => !s || s.leftAt !== null)) return null;
+  return table.turn.active;
+}
+
+/**
+ * 讓棋鐘跟上房間現在的狀態。換手、暫停、斷線、對局結束時，先把經過的時間扣給原本在扣的一方，
+ * 再從 now 開始扣新的一方。該扣誰沒變時回傳同一個物件。
+ */
+export function syncClock(state: RoomState, now: number): RoomState {
+  const clock = state.clock;
+  if (!clock) return state;
+  const runner = clockRunner(state);
+  if ((clock.running?.seat ?? null) === runner) return state;
+  const remaining: [number, number] = [...clock.remaining];
+  if (clock.running) remaining[clock.running.seat] -= Math.max(0, now - clock.running.since);
+  return {
+    ...state,
+    clock: { ...clock, remaining, running: runner === null ? null : { seat: runner, since: now } },
+  };
+}
+
+function newClock(minutes: number | null): GameClock | null {
+  if (minutes === null) return null;
+  const total = minutes * 60 * 1000;
+  return { remaining: [total, total], running: null, pausedBy: null };
 }
 
 // ---- 期限 ----
@@ -180,7 +231,7 @@ export function runDeadlines(state: RoomState, now: number, timing: RoomTiming):
   if (due && current.table) {
     const result = forfeit(current.table, due.seat);
     if (result.ok) {
-      current = finishIfOver({ ...current, table: result.state });
+      current = syncClock(finishIfOver({ ...current, table: result.state }), now);
       forfeited = due.seat;
     }
   }
@@ -278,6 +329,7 @@ function backToLobby(state: RoomState): RoomState {
     toss: null,
     startedAt: null,
     table: null,
+    clock: null,
   };
 }
 
@@ -297,6 +349,7 @@ function startGame(state: RoomState, first: Seat, rng: Rng, now: number): ActOut
       toss,
       startedAt: now,
       table: setup.state,
+      clock: newClock(state.clockMinutes),
     },
   };
 }
@@ -304,8 +357,20 @@ function startGame(state: RoomState, first: Seat, rng: Rng, now: number): ActOut
 /**
  * 處理一位玩家的動作。成功時回傳新狀態；失敗時回傳原因，狀態不變。
  * 唯一的例外是開局程序失敗：回到選牌組的階段，新狀態放在 state。
+ * 動作可能換手、暫停或結束對局，所以最後讓棋鐘跟上。
  */
 export function act(
+  state: RoomState,
+  seat: Seat,
+  action: RoomAction,
+  rng: Rng,
+  now: number,
+): ActOutcome {
+  const outcome = applyAction(state, seat, action, rng, now);
+  return outcome.ok ? { ok: true, state: syncClock(outcome.state, now) } : outcome;
+}
+
+function applyAction(
   state: RoomState,
   seat: Seat,
   action: RoomAction,
@@ -362,6 +427,28 @@ export function act(
       const both = next.seats[0].rematch && next.seats[1]?.rematch === true;
       return { ok: true, state: both ? { ...backToLobby(next), game: next.game + 1 } : next };
     }
+
+    case 'clock': {
+      if (state.phase !== 'lobby') return { ok: false, error: 'wrong-phase' };
+      if (seat !== 0) return { ok: false, error: 'not-allowed' };
+      if (action.minutes === state.clockMinutes) return { ok: true, state };
+      // 條件變了，雙方都要重新確認
+      const seats = state.seats.map((s) => (s ? { ...s, ready: false } : s));
+      return {
+        ok: true,
+        state: { ...state, clockMinutes: action.minutes, seats: seats as RoomState['seats'] },
+      };
+    }
+
+    case 'pause': {
+      if (state.phase === 'ended') return { ok: false, error: 'game-over' };
+      if (state.phase !== 'playing') return { ok: false, error: 'wrong-phase' };
+      const clock = state.clock;
+      if (!clock) return { ok: false, error: 'not-allowed' };
+      const pausedBy = action.paused ? (clock.pausedBy ?? seat) : null;
+      if (pausedBy === clock.pausedBy) return { ok: true, state };
+      return { ok: true, state: { ...state, clock: { ...clock, pausedBy } } };
+    }
   }
 }
 
@@ -407,7 +494,17 @@ export function roomViewFor(
     game: state.game,
     toss: state.toss ? { ...state.toss } : null,
     upload: uploadView(state.seats[seat]!),
+    clockMinutes: state.clockMinutes,
+    clock: state.clock ? cloneClock(state.clock) : null,
     now,
+  };
+}
+
+function cloneClock(clock: GameClock): GameClock {
+  return {
+    remaining: [...clock.remaining],
+    running: clock.running ? { ...clock.running } : null,
+    pausedBy: clock.pausedBy,
   };
 }
 

@@ -4,7 +4,7 @@
  */
 
 /** 前後端連線協定的版本，兩邊不一致時拒絕連線。 */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 export type * from './types';
 export { cryptoRng, seededRng, type RandomSource, type Rng } from './rng';

@@ -175,6 +175,25 @@ describe('WebSocket 訊息', () => {
     expect(msg({ type: 'images', ids: Array(101).fill(A) })).toEqual({ ok: false, id: null });
   });
 
+  it('棋鐘：1 到 120 分鐘的整數或關閉，暫停要說是暫停還是繼續', () => {
+    expect(msg({ type: 'clock', id: 1, minutes: 20 })).toEqual({
+      ok: true,
+      message: { type: 'clock', id: 1, minutes: 20 },
+    });
+    expect(msg({ type: 'clock', id: 2, minutes: null })).toEqual({
+      ok: true,
+      message: { type: 'clock', id: 2, minutes: null },
+    });
+    for (const minutes of [0, 121, 1.5, '20', undefined]) {
+      expect(msg({ type: 'clock', id: 3, minutes })).toEqual({ ok: false, id: 3 });
+    }
+    expect(msg({ type: 'pause', id: 4, paused: true })).toEqual({
+      ok: true,
+      message: { type: 'pause', id: 4, paused: true },
+    });
+    expect(msg({ type: 'pause', id: 5 })).toEqual({ ok: false, id: 5 });
+  });
+
   it('格式不對時盡量帶回 id', () => {
     expect(msg({ type: 'op', id: 7, op: { type: 'forfeit' } })).toEqual({ ok: false, id: 7 });
     expect(msg({ type: 'ready', id: 8 })).toEqual({ ok: false, id: 8 });

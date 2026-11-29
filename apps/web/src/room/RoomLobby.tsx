@@ -1,6 +1,6 @@
 import type { RoomAction, RoomView, SeatView } from '@playmat/table-core';
 import { CircleAlert, CircleCheck, Copy, LoaderCircle, Wifi, WifiOff } from 'lucide-react';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { TopBar } from '../app/TopBar';
 import { useCollection } from '../collection/collection-context';
 import { deckTotal } from '../decks/deck-utils';
@@ -11,6 +11,7 @@ import { Button } from '../ui/Button';
 import { SelectField } from '../ui/TextField';
 import { useToast } from '../ui/toast-context';
 import { shareUrl } from './api';
+import { CLOCK_PRESETS, clockSetting } from './clock';
 import type { RoomConnection } from './connection';
 import styles from './Room.module.css';
 import { lastRoomDeck, rememberRoomDeck, roomDeck } from './room-deck';
@@ -55,6 +56,21 @@ export function RoomLobby({
   const hasScore = room.game > 1 || room.score[0] + room.score[1] > 0;
   const host = room.players[0];
   const guest = room.players[1];
+  // 棋鐘只有房主能設定，而且只在選牌組的階段；其他時候大家都只看得到設定
+  const canSetClock = you === 0 && room.phase === 'lobby';
+
+  // 房主改了棋鐘，對手的「準備好了」會被取消，告訴對手為什麼
+  const clockMinutes = room.clockMinutes;
+  const lastClock = useRef(clockMinutes);
+  useEffect(() => {
+    if (lastClock.current === clockMinutes) return;
+    lastClock.current = clockMinutes;
+    if (you === 0) return;
+    toast({
+      message: fill(r.clockChanged, { name: host?.name ?? '', value: clockSetting(clockMinutes) }),
+      duration: 5000,
+    });
+  }, [clockMinutes, you, host?.name, toast]);
 
   return (
     <>
@@ -64,17 +80,25 @@ export function RoomLobby({
           <div className={styles.heading}>
             <h1 className={styles.title}>{fill(r.title, { code: room.code })}</h1>
             <p className={styles.meta}>{fill(r.profileLine, { name: room.profile.name })}</p>
+            {!canSetClock && (
+              <p className={styles.meta}>
+                {fill(r.clockLine, { value: clockSetting(room.clockMinutes) })}
+              </p>
+            )}
           </div>
-          {hasScore && guest && (
-            <p className={styles.score}>
-              {fill(r.scoreLine, {
-                a: host!.name,
-                sa: room.score[0],
-                b: guest.name,
-                sb: room.score[1],
-              })}
-            </p>
-          )}
+          <div className={styles.headerSide}>
+            {hasScore && guest && (
+              <p className={styles.score}>
+                {fill(r.scoreLine, {
+                  a: host!.name,
+                  sa: room.score[0],
+                  b: guest.name,
+                  sb: room.score[1],
+                })}
+              </p>
+            )}
+            {canSetClock && <ClockPicker minutes={room.clockMinutes} busy={busy} send={send} />}
+          </div>
         </header>
 
         <NextStep
@@ -101,6 +125,36 @@ export function RoomLobby({
         </div>
       </main>
     </>
+  );
+}
+
+/** 房主設定棋鐘：關閉或每人幾分鐘。改了之後雙方都要重新按準備好了。 */
+function ClockPicker({
+  minutes,
+  busy,
+  send,
+}: {
+  minutes: number | null;
+  busy: boolean;
+  send: (action: RoomAction) => Promise<boolean>;
+}) {
+  const presets: number[] = [...CLOCK_PRESETS];
+  if (minutes !== null && !presets.includes(minutes)) presets.push(minutes);
+  presets.sort((a, b) => a - b);
+  return (
+    <SelectField
+      label={r.clockLabel}
+      className={styles.clockPicker}
+      value={minutes === null ? '' : String(minutes)}
+      disabled={busy}
+      onChange={(e) =>
+        void send({ type: 'clock', minutes: e.target.value === '' ? null : Number(e.target.value) })
+      }
+      options={[
+        { value: '', label: clockSetting(null) },
+        ...presets.map((n) => ({ value: String(n), label: clockSetting(n) })),
+      ]}
+    />
   );
 }
 
