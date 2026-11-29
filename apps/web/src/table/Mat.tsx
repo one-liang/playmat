@@ -1,6 +1,6 @@
 import type { CardView, Seat, ZoneDef, ZoneView } from '@playmat/table-core';
 import { ChevronDown } from 'lucide-react';
-import type { CSSProperties, MouseEvent } from 'react';
+import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import { Chip } from '../ui/Chip';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
@@ -257,13 +257,23 @@ export function HandDock({
 }
 
 /** 名牌：暱稱、手牌張數，輪到的一方亮「目前回合」。 */
-export function Nameplate({ seat, handZone }: { seat: Seat; handZone: ZoneDef | null }) {
+export function Nameplate({
+  seat,
+  handZone,
+  extra,
+}: {
+  seat: Seat;
+  handZone: ZoneDef | null;
+  /** 暱稱後面的補充，例如連線對戰的棋鐘。 */
+  extra?: ReactNode;
+}) {
   const ctx = useTable();
   const hand = handZone ? ctx.sides[seat].zones[handZone.id] : undefined;
   const handCount = hand?.kind === 'hand' ? hand.cards.length : 0;
   return (
     <div className={styles.plate}>
       <span className={styles.plateName}>{ctx.names[seat]}</span>
+      {extra}
       {handZone && (
         <button
           type="button"
