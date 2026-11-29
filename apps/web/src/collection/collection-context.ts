@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { ImportSummary } from './import';
-import type { CardPatch, CardRecord, DeckRecord } from './types';
+import type { TableProfile } from '@playmat/table-core';
+import type { CardPatch, CardRecord, DeckRecord, ProfileRecord } from './types';
 
 export interface ImportProgress {
   done: number;
@@ -11,6 +12,8 @@ export interface CollectionValue {
   status: 'loading' | 'ready' | 'error';
   cards: CardRecord[];
   decks: DeckRecord[];
+  /** 自訂的牌桌設定檔，內建的不在這裡。 */
+  profiles: ProfileRecord[];
   importing: ImportProgress | null;
   importFiles: (files: File[]) => Promise<ImportSummary | null>;
   stopImport: () => void;
@@ -22,6 +25,12 @@ export interface CollectionValue {
   deleteDeck: (id: string) => Promise<void>;
   /** 換成自訂牌背；file 是 null 時改回內建牌背。 */
   setDeckBack: (id: string, file: File | null) => Promise<DeckRecord>;
+  /** 從一份設定檔（內建或自訂）複製出新的自訂設定檔。 */
+  createProfile: (from: TableProfile, name: string) => Promise<ProfileRecord>;
+  /** 存檔設定檔；畫面先更新，再寫進資料庫。 */
+  saveProfile: (profile: ProfileRecord) => Promise<ProfileRecord>;
+  /** 刪除自訂設定檔，原本用它的牌組改用基本設定檔。 */
+  deleteProfile: (id: string) => Promise<void>;
   /** 卡圖的網址，讀過的會留在記憶體裡。 */
   loadImage: (imageId: string) => Promise<string | null>;
   /** 已經讀過的卡圖網址，沒讀過回傳 undefined。 */

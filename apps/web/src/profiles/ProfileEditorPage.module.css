@@ -1,0 +1,406 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  max-width: 100rem;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-6) var(--space-8);
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-6);
+  color: var(--text-muted);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+  margin-bottom: var(--space-5);
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.backLink:hover {
+  color: var(--text);
+}
+
+.heading {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.title {
+  overflow: hidden;
+  font-size: var(--text-2xl);
+  line-height: var(--leading-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.autosave {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* 設定檔有問題時的說明：錯誤色的細框，不用粗的左邊框 */
+.problems {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-panel);
+  background: var(--danger-soft);
+  font-size: var(--text-sm);
+}
+
+.problemsTitle {
+  color: var(--danger-text);
+  font-weight: var(--weight-strong);
+}
+
+.problemList {
+  margin: 0;
+  padding-left: 1.25em;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24rem;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.canvas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  min-height: var(--control-height);
+}
+
+.sectionTitle {
+  font-size: var(--text-lg);
+  line-height: var(--leading-tight);
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.stepperLabel {
+  margin-right: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+
+.stepperValue {
+  min-width: 1.75rem;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  text-align: center;
+}
+
+.iconButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.iconButton:hover:not(:disabled) {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.iconButton:disabled {
+  color: var(--text-faint);
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 右邊：設定檔名稱與三個分頁，捲動時固定在畫面上 */
+.panel {
+  position: sticky;
+  top: calc(3rem + var(--space-4));
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 3rem - var(--space-8));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.panelSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--space-2) var(--space-4) var(--space-4);
+  overflow: auto;
+}
+
+.panelFooter {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.deleteButton {
+  color: var(--danger-text);
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.confirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.fieldLabel {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+
+.readOnly {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-md);
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading);
+}
+
+.empty {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
+
+.radios {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.radios legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+}
+
+.radio,
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.75rem;
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+
+.radio input,
+.check input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--text);
+  cursor: inherit;
+}
+
+.radios:disabled .radio,
+.check:has(input:disabled) {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+/* 開局程序：編號、句子裡的欄位、右邊的排序和刪除 */
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: start;
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--bg);
+}
+
+.stepBad {
+  border-color: var(--danger);
+}
+
+.stepNo {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: var(--control-height);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+
+.stepBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.stepLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.stepText {
+  font-size: var(--text-md);
+  line-height: var(--control-height);
+  white-space: nowrap;
+}
+
+.count {
+  width: 4.5rem;
+}
+
+.grow {
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+
+.stepError {
+  color: var(--danger-text);
+  font-size: var(--text-xs);
+  line-height: var(--leading);
+}
+
+.stepActions {
+  display: flex;
+  align-items: center;
+  height: var(--control-height);
+}
+
+@media (max-width: 64rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel {
+    position: static;
+    max-height: none;
+  }
+}
+
+@media (max-width: 40rem) {
+  .page {
+    padding: var(--space-4) var(--space-4) var(--space-8);
+  }
+}
+
+@media (pointer: coarse) {
+  .iconButton {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}

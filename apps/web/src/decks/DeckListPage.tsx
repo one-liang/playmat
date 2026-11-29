@@ -3,7 +3,8 @@ import { CircleAlert, CircleCheck, Layers, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { TopBar } from '../app/TopBar';
 import { useCollection } from '../collection/collection-context';
-import { BUILTIN_PROFILES, findProfile } from '../profiles/builtin';
+import { findProfile } from '../profiles/builtin';
+import { useProfiles } from '../profiles/useProfiles';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
 import { Button } from '../ui/Button';
@@ -14,11 +15,9 @@ import styles from './DeckListPage.module.css';
 
 const s = zhTW.decks;
 
-export function DeckListPage({
-  profiles = BUILTIN_PROFILES,
-}: {
-  profiles?: readonly TableProfile[];
-}) {
+export function DeckListPage({ profiles: given }: { profiles?: readonly TableProfile[] }) {
+  const all = useProfiles();
+  const profiles = given ?? all;
   const { status, cards, decks, createDeck } = useCollection();
   const [creating, setCreating] = useState(false);
   const cardsById = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards]);

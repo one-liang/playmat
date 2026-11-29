@@ -7,7 +7,7 @@ import {
   type Page,
   type WebSocketRoute,
 } from '@playwright/test';
-import { cardPng, type Rgb } from './card-images';
+import { buildDeck, palette, type Card } from './collection';
 
 /**
  * 雙人完整流程：兩個各自獨立的瀏覽器環境（收藏、牌組、房間憑證都分開），
@@ -20,11 +20,6 @@ const OPENING_HAND = 5;
 const COPIES = 2;
 const DECK_NAME = '新牌組';
 
-interface Card {
-  name: string;
-  color: Rgb;
-}
-
 interface Player {
   readonly name: string;
   readonly cards: readonly Card[];
@@ -34,9 +29,6 @@ interface Player {
   /** 手牌張數，每一步之後雙方看到的都要跟這個一樣。 */
   hand: number;
 }
-
-const palette = (prefix: string, colors: readonly Rgb[]): Card[] =>
-  colors.map((color, i) => ({ name: `${prefix} ${i + 1}`, color }));
 
 async function newPlayer(
   browser: Browser,
@@ -76,29 +68,6 @@ async function cuttableNetwork(page: Page) {
       online = true;
     },
   };
-}
-
-async function buildDeck({ page, cards }: Player) {
-  await page.goto('/#/collection');
-  await page.getByTestId('import-files').setInputFiles(
-    cards.map((c) => ({
-      name: `${c.name}.png`,
-      mimeType: 'image/png',
-      buffer: cardPng(c.color),
-    })),
-  );
-  await expect(page.getByText(`匯入了 ${cards.length} 張卡片`, { exact: true })).toBeVisible();
-
-  await page.goto('/#/decks');
-  await page.getByRole('button', { name: '新增牌組' }).first().click();
-  await expect(page).toHaveURL(/#\/decks\/[\w-]+$/);
-  for (const card of cards) {
-    const add = page.getByRole('button', { name: `加一張「${card.name}」` }).first();
-    for (let n = 1; n <= COPIES; n++) {
-      await add.click();
-      await expect(page.getByLabel(`${card.name}：${n} 張`, { exact: true })).toBeVisible();
-    }
-  }
 }
 
 async function createRoom({ page, name }: Player): Promise<string> {
@@ -237,7 +206,10 @@ test('兩位玩家從開房間打到再來一局', async ({ browser, baseURL }) 
   const network = await cuttableNetwork(guest.page);
 
   await test.step('各自匯入卡圖、組一副牌', async () => {
-    await Promise.all([buildDeck(host), buildDeck(guest)]);
+    await Promise.all([
+      buildDeck(host.page, host.cards, COPIES),
+      buildDeck(guest.page, guest.cards, COPIES),
+    ]);
   });
 
   const code = await test.step('房主開房間，對手用房間代碼加入', async () => {

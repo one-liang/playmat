@@ -2,7 +2,8 @@ import { normalizeRoomCode, PROTOCOL_VERSION, type TableProfile } from '@playmat
 import { ArrowRight, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { TopBar } from '../app/TopBar';
-import { BUILTIN_PROFILES, findProfile } from '../profiles/builtin';
+import { findProfile } from '../profiles/builtin';
+import { useProfiles } from '../profiles/useProfiles';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
 import { Button } from '../ui/Button';
@@ -15,7 +16,9 @@ import styles from './HomePage.module.css';
 const h = zhTW.home;
 
 /** 首頁：開房間、用代碼加入房間、回到最近的房間。 */
-export function HomePage({ profiles = BUILTIN_PROFILES }: { profiles?: readonly TableProfile[] }) {
+export function HomePage({ profiles: given }: { profiles?: readonly TableProfile[] }) {
+  const all = useProfiles();
+  const profiles = given ?? all;
   const toast = useToast();
   const [name, setName] = useState(lastNickname);
   const [nameError, setNameError] = useState(false);

@@ -8,22 +8,15 @@ import {
   IMAGES_REQUEST_MAX,
   NAME_MAX_LENGTH,
   isImageId,
-  validateLayout,
   type CardRef,
   type ClientMessage,
-  type DeckRules,
   type Face,
-  type GridRect,
   type Marker,
   type Operation,
   type RoomDeck,
   type RoomDeckEntry,
   type Rotation,
-  type SetupStep,
-  type TableProfile,
   type Target,
-  type ZoneDef,
-  type ZoneKind,
 } from '@playmat/table-core';
 
 /** WebSocket 文字訊息的大小上限（字元數）。牌組是最大的一種，幾百種卡片也在這以內。 */
@@ -77,10 +70,6 @@ function imageId(v: unknown): string {
   return isImageId(v) ? v : invalid();
 }
 
-function optional<T>(v: unknown, parse: (v: unknown) => T): T | undefined {
-  return v === undefined ? undefined : parse(v);
-}
-
 /** 包一層：檢查不過就回傳 null。 */
 function safely<T>(parse: () => T): T | null {
   try {
@@ -92,7 +81,6 @@ function safely<T>(parse: () => T): T | null {
 }
 
 const FACES: readonly Face[] = ['both', 'owner', 'none'];
-const ZONE_KINDS: readonly ZoneKind[] = ['pile', 'slots', 'free', 'hand'];
 const ROTATIONS: readonly Rotation[] = [0, 90, 180, 270];
 
 // ---- 暱稱 ----
@@ -105,90 +93,6 @@ export function parseName(v: unknown): string | null {
   if (length < 1 || length > NAME_MAX_LENGTH) return null;
   if (/\p{Cc}/u.test(name)) return null;
   return name;
-}
-
-// ---- 牌桌設定檔 ----
-
-function rect(v: unknown): GridRect {
-  const o = obj(v);
-  return {
-    x: int(o.x, 0, 100),
-    y: int(o.y, 0, 100),
-    w: int(o.w, 1, 100),
-    h: int(o.h, 1, 100),
-  };
-}
-
-function zoneDef(v: unknown): ZoneDef {
-  const o = obj(v);
-  const kind = oneOf(o.kind, ZONE_KINDS);
-  const zone: ZoneDef = {
-    id: str(o.id, ID_MAX),
-    kind,
-    name: str(o.name, TEXT_MAX),
-    face: oneOf(o.face, FACES),
-    rect: rect(o.rect),
-  };
-  if (kind === 'slots') zone.slots = int(o.slots, 1, 100);
-  return zone;
-}
-
-function deckRules(v: unknown): DeckRules {
-  const o = obj(v);
-  const rules: DeckRules = {};
-  const size = optional(o.size, (x) => int(x, 1, 9999));
-  const copyLimit = optional(o.copyLimit, (x) => int(x, 1, COUNT_MAX));
-  const exemptTags = optional(o.exemptTags, (x) => arr(x, 50).map((t) => str(t, TAG_MAX)));
-  if (size !== undefined) rules.size = size;
-  if (copyLimit !== undefined) rules.copyLimit = copyLimit;
-  if (exemptTags !== undefined) rules.exemptTags = exemptTags;
-  return rules;
-}
-
-function setupStep(v: unknown): SetupStep {
-  const o = obj(v);
-  switch (o.kind) {
-    case 'shuffle':
-      return { kind: 'shuffle' };
-    case 'draw':
-      return { kind: 'draw', count: int(o.count, 1, COUNT_MAX) };
-    case 'deal':
-      return {
-        kind: 'deal',
-        count: int(o.count, 1, COUNT_MAX),
-        zoneId: str(o.zoneId, ID_MAX),
-        face: oneOf(o.face, FACES),
-      };
-    default:
-      return invalid();
-  }
-}
-
-/** 牌桌設定檔：格式正確，而且版面通過 table-core 的檢查。 */
-export function parseProfile(v: unknown): TableProfile | null {
-  return safely(() => {
-    const o = obj(v);
-    const layout = obj(o.layout);
-    const grid = obj(layout.grid);
-    const profile: TableProfile = {
-      id: str(o.id, ID_MAX),
-      name: str(o.name, TEXT_MAX),
-      layout: {
-        grid: { cols: int(grid.cols, 1, 100), rows: int(grid.rows, 1, 100) },
-        zones: arr(layout.zones, 64).map(zoneDef),
-        deckZoneId: str(layout.deckZoneId, ID_MAX),
-      },
-      deckRules: deckRules(o.deckRules),
-      setup: arr(o.setup, 50).map(setupStep),
-    };
-    if (validateLayout(profile.layout).length > 0) invalid();
-    for (const step of profile.setup) {
-      if (step.kind === 'deal' && !profile.layout.zones.some((z) => z.id === step.zoneId)) {
-        invalid();
-      }
-    }
-    return profile;
-  });
 }
 
 // ---- 牌組 ----

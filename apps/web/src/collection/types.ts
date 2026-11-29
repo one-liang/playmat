@@ -1,3 +1,5 @@
+import type { TableProfile } from '@playmat/table-core';
+
 /** 收藏裡的一張卡片。卡圖另外存，用 imageId（壓縮後內容的雜湊）對應。 */
 export interface CardRecord {
   id: string;
@@ -57,6 +59,12 @@ export interface DeckRecord {
   /** 自訂牌背的卡圖識別碼；null 表示用內建牌背。 */
   back: string | null;
   cards: DeckCard[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** 收藏裡的一份自訂牌桌設定檔。內建設定檔不存在這裡。 */
+export interface ProfileRecord extends TableProfile {
   createdAt: number;
   updatedAt: number;
 }

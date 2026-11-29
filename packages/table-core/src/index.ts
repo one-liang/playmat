@@ -9,7 +9,14 @@ export const PROTOCOL_VERSION = 3;
 export type * from './types';
 export { cryptoRng, seededRng, type RandomSource, type Rng } from './rng';
 export { createTable } from './table';
-export { validateLayout, type LayoutProblem } from './profile';
+export {
+  PROFILE_LIMITS,
+  parseProfile,
+  validateLayout,
+  validateProfile,
+  type LayoutProblem,
+  type ProfileProblem,
+} from './profile';
 export { projectEntry, projectFor, seenImages } from './projection';
 export { canSee, canUndo, seesCard } from './rules';
 export { addWin, apply, forfeit, runSetup, type SetupResult } from './operations';
