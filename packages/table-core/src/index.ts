@@ -20,6 +20,17 @@ export {
 export { projectEntry, projectFor, seenImages } from './projection';
 export { canSee, canUndo, seesCard } from './rules';
 export { addWin, apply, forfeit, runSetup, type SetupResult } from './operations';
-export { checkDeck, type DeckCheck, type DeckCheckEntry, type NameCount } from './deck';
+export { checkDeck, matchKey, type DeckCheck, type DeckCheckEntry, type NameCount } from './deck';
+export {
+  addCounts,
+  createSimulation,
+  emptyCounts,
+  type SimCard,
+  type SimCounts,
+  type SimTarget,
+  type Simulation,
+  type SimulationProblem,
+  type SimulationResult,
+} from './simulate';
 export { deserialize, serialize } from './snapshot';
 export * from './protocol';

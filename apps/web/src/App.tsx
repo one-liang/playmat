@@ -7,6 +7,7 @@ import { ProfileEditorPage } from './profiles/ProfileEditorPage';
 import { ProfileListPage } from './profiles/ProfileListPage';
 import { HomePage } from './room/HomePage';
 import { RoomPage } from './room/RoomPage';
+import { SimulatePage } from './simulate/SimulatePage';
 import { SoloPage } from './table/SoloPage';
 import { ComponentGallery } from './ui/ComponentGallery';
 import { ToastProvider } from './ui/Toast';
@@ -26,6 +27,8 @@ function Route({ hash }: { hash: string }) {
   if (deck) return <DeckEditorPage deckId={deck[1]!} />;
   const profile = /^#\/profiles\/([\w-]+)$/.exec(hash);
   if (profile) return <ProfileEditorPage key={profile[1]} profileId={profile[1]!} />;
+  const simulate = /^#\/simulate\/([\w-]+)$/.exec(hash);
+  if (simulate) return <SimulatePage key={simulate[1]} deckId={simulate[1]!} />;
   const room = /^#\/room\/([\w-]+)$/.exec(hash);
   if (room) return <RoomPage key={room[1]} code={room[1]!} />;
   switch (hash) {
@@ -37,6 +40,8 @@ function Route({ hash }: { hash: string }) {
       return <ProfileListPage />;
     case '#/play':
       return <SoloPage />;
+    case '#/simulate':
+      return <SimulatePage />;
     case '#/components':
       return <ComponentGallery />;
     default:

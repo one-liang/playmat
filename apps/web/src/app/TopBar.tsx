@@ -1,13 +1,14 @@
 import { zhTW } from '../strings/zh-TW';
 import styles from './TopBar.module.css';
 
-export type Section = 'collection' | 'decks' | 'profiles' | 'play' | 'online';
+export type Section = 'collection' | 'decks' | 'profiles' | 'play' | 'simulate' | 'online';
 
 const LINKS: { id: Section; href: string; label: string }[] = [
   { id: 'collection', href: '#/collection', label: zhTW.nav.collection },
   { id: 'decks', href: '#/decks', label: zhTW.nav.decks },
   { id: 'profiles', href: '#/profiles', label: zhTW.nav.profiles },
   { id: 'play', href: '#/play', label: zhTW.nav.play },
+  { id: 'simulate', href: '#/simulate', label: zhTW.nav.simulate },
   { id: 'online', href: '#/', label: zhTW.nav.online },
 ];
 

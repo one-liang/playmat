@@ -30,12 +30,12 @@ export interface DeckCheck {
 }
 
 /** 比對卡名與標籤用：去掉前後空白、全形英數轉半形、不分大小寫。 */
-function key(text: string): string {
+export function matchKey(text: string): string {
   return text.normalize('NFKC').trim().toLowerCase();
 }
 
 function tally(map: Map<string, NameCount>, name: string, count: number) {
-  const k = key(name);
+  const k = matchKey(name);
   const entry = map.get(k);
   if (entry) entry.count += count;
   else map.set(k, { name: name.trim(), count });
@@ -59,11 +59,11 @@ export function checkDeck(entries: readonly DeckCheckEntry[], rules: DeckRules):
   let copies: DeckCheck['copies'] = null;
   if (rules.copyLimit !== undefined) {
     const exemptTags = rules.exemptTags ?? [];
-    const exemptKeys = new Set(exemptTags.map(key));
+    const exemptKeys = new Set(exemptTags.map(matchKey));
     const limited = new Map<string, NameCount>();
     const exempt = new Map<string, NameCount>();
     for (const e of counted) {
-      const isExempt = e.tags.some((t) => exemptKeys.has(key(t)));
+      const isExempt = e.tags.some((t) => exemptKeys.has(matchKey(t)));
       tally(isExempt ? exempt : limited, e.name, e.count);
     }
     const over = [...limited.values()].filter((c) => c.count > rules.copyLimit!).sort(byCount);
