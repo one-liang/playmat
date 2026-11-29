@@ -72,7 +72,9 @@ export type HttpErrorCode =
   | 'room-full'
   | 'bad-name'
   | 'bad-profile'
-  | 'upgrade-required';
+  | 'upgrade-required'
+  /** 伺服器暫時無法處理，最常見的原因是今天的免費額度用完了。 */
+  | 'unavailable';
 
 export interface HttpError {
   ok: false;
@@ -172,7 +174,13 @@ export interface RoomView {
 
 /** 房間動作被拒絕的原因。牌桌操作被拒絕時用 table-core 的 OpErrorCode。 */
 export type RoomErrorCode =
-  'bad-message' | 'wrong-phase' | 'not-allowed' | 'no-deck' | 'setup-failed';
+  | 'bad-message'
+  | 'wrong-phase'
+  | 'not-allowed'
+  | 'no-deck'
+  | 'setup-failed'
+  /** 伺服器存不了這次的變更（例如今天的免費額度用完了），這個動作沒有生效。 */
+  | 'unavailable';
 
 export type ActionError = RoomErrorCode | OpErrorCode;
 

@@ -20,6 +20,16 @@ import { BODY_MAX_BYTES, parseName, parseProfile } from './parse';
  * - GET /api/rooms/:code/ws：WebSocket 連線。
  */
 export async function handleRequest(request: Request, env: Env): Promise<Response> {
+  try {
+    return await route(request, env);
+  } catch (error) {
+    // 免費額度用完時，Durable Object 的操作會直接丟出錯誤；前端看到 unavailable 就顯示說明畫面
+    console.error(error);
+    return fail(503, 'unavailable');
+  }
+}
+
+async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
 
   if (url.pathname === '/api/health') {

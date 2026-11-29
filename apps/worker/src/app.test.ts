@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PROTOCOL_VERSION } from '@playmat/table-core';
 import { handleRequest } from './app';
 
@@ -20,5 +20,23 @@ describe('handleRequest', () => {
   it('格式不對的房間代碼回 404', async () => {
     const res = await handleRequest(new Request('https://playmat.test/api/rooms/O0O0O0'), env);
     expect(res.status).toBe(404);
+  });
+
+  it('Durable Object 丟出錯誤（例如免費額度用完）時回 503 unavailable', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const broken = {
+      ROOMS: new Proxy(
+        {},
+        {
+          get() {
+            throw new Error('exceeded allowed usage');
+          },
+        },
+      ),
+    } as unknown as Env;
+    const res = await handleRequest(new Request('https://playmat.test/api/rooms/ABC234'), broken);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ ok: false, error: 'unavailable' });
+    quiet.mockRestore();
   });
 });
