@@ -1,9 +1,13 @@
 import type { ActionError } from '@playmat/table-core';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCollection, type CollectionValue } from '../collection/collection-context';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
 import { roomInfo, socketUrl } from './api';
 import { RoomConnection } from './connection';
+import { sharedImageCache } from './image-cache';
+import { RoomImages } from './room-images';
+import { ImageUploader } from './upload';
 
 const roomErrors: Record<string, string> = zhTW.room.errors;
 const tableErrors: Record<string, string> = zhTW.table.errors;
@@ -44,6 +48,34 @@ export function useRoomConnection(code: string, token: string) {
   }, [connection]);
   const snapshot = useSyncExternalStore(connection.subscribe, connection.getSnapshot);
   return { connection, snapshot };
+}
+
+/**
+ * 房間裡的卡圖：上傳自己的、下載對手的。
+ * 回傳的 tableCollection 給牌桌用：卡圖改從房間的來源讀，對手的牌也看得到卡圖。
+ */
+export function useRoomImages(connection: RoomConnection) {
+  const collection = useCollection();
+  const { loadImage, peekImage, readImage } = collection;
+  const images = useMemo(
+    () =>
+      new RoomImages({
+        connection,
+        loadLocal: loadImage,
+        peekLocal: peekImage,
+        cache: sharedImageCache(),
+      }),
+    [connection, loadImage, peekImage],
+  );
+  const uploader = useMemo(() => new ImageUploader(connection, readImage), [connection, readImage]);
+  useEffect(() => images.start(), [images]);
+  useEffect(() => uploader.start(), [uploader]);
+  const uploadProblem = useSyncExternalStore(uploader.subscribe, uploader.getProblem);
+  const tableCollection = useMemo<CollectionValue>(
+    () => ({ ...collection, loadImage: images.load, peekImage: images.peek }),
+    [collection, images],
+  );
+  return { uploader, uploadProblem, tableCollection };
 }
 
 /** 每秒更新一次的現在時間，倒數用；active 是 false 時不更新。 */

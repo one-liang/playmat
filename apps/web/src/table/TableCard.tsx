@@ -1,7 +1,6 @@
 import type { CardView, HiddenPileCardView } from '@playmat/table-core';
 import type { CSSProperties, KeyboardEvent } from 'react';
 import { CardImage } from '../collection/CardImage';
-import type { CardRecord } from '../collection/types';
 import { CardBack } from '../decks/CardBack';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
@@ -10,26 +9,28 @@ import { cardLabel, useTable, type CardTarget } from './table-context';
 
 const s = zhTW.table;
 
-/** 卡面：看得到就是卡圖，看不到就是那一方的牌背。 */
+/**
+ * 卡面：看得到就是卡圖，看不到就是那一方的牌背。
+ * 找不到卡圖時（收藏裡刪掉了，或對手的卡圖拿不到）改顯示卡名。
+ */
 export function CardFace({
   view,
   back,
-  cardsById,
+  imageOf,
   className,
 }: {
   view: CardView | HiddenPileCardView;
   back: string | null;
-  cardsById: ReadonlyMap<string, CardRecord>;
+  imageOf: (cardId: string) => string | null;
   className?: string;
 }) {
   if (view.hidden) return <CardBack back={back} alt="" className={className} />;
-  const record = cardsById.get(view.cardId);
-  if (!record) {
-    return (
-      <div className={[styles.missingFace, className].filter(Boolean).join(' ')}>{view.name}</div>
-    );
-  }
-  return <CardImage imageId={record.imageId} alt="" className={className} />;
+  const imageId = imageOf(view.cardId);
+  const missing = (
+    <div className={[styles.missingFace, className].filter(Boolean).join(' ')}>{view.name}</div>
+  );
+  if (!imageId) return missing;
+  return <CardImage imageId={imageId} alt="" className={className} fallback={missing} />;
 }
 
 export type CardSize = 'mat' | 'hand' | 'handSmall' | 'look';
@@ -126,7 +127,7 @@ export function TableCard({ target, size = 'mat', style, className }: TableCardP
       <CardFace
         view={view}
         back={ctx.sides[owner].back}
-        cardsById={ctx.cardsById}
+        imageOf={ctx.imageOf}
         className={styles.face}
       />
       {(counter !== null || markers.length > 0) && (

@@ -1,4 +1,11 @@
-import { CLOSE_CODES, PROTOCOL_VERSION, type PlayerView, type RoomView } from '@playmat/table-core';
+import {
+  CLOSE_CODES,
+  PROTOCOL_VERSION,
+  decodeImageFrame,
+  encodeImageFrame,
+  type PlayerView,
+  type RoomView,
+} from '@playmat/table-core';
 import { describe, expect, it } from 'vitest';
 import {
   HEARTBEAT_MS,
@@ -6,21 +13,25 @@ import {
   RoomConnection,
   backoff,
   mergeView,
+  type ImageEvent,
   type SocketLike,
   type Timers,
 } from './connection';
 
 class FakeSocket implements SocketLike {
   readyState = 0;
+  binaryType = 'blob';
   sent: string[] = [];
+  binaries: Uint8Array[] = [];
   closedWith: number | null = null;
   onopen: (() => void) | null = null;
   onmessage: ((event: { data: unknown }) => void) | null = null;
   onclose: ((event: { code: number }) => void) | null = null;
   onerror: (() => void) | null = null;
 
-  send(data: string) {
-    this.sent.push(data);
+  send(data: string | Uint8Array<ArrayBuffer>) {
+    if (typeof data === 'string') this.sent.push(data);
+    else this.binaries.push(data);
   }
   close(code = 1000) {
     this.closedWith = code;
@@ -31,7 +42,9 @@ class FakeSocket implements SocketLike {
     this.onopen?.();
   }
   receive(data: unknown) {
-    this.onmessage?.({ data: typeof data === 'string' ? data : JSON.stringify(data) });
+    const raw =
+      typeof data === 'string' || data instanceof ArrayBuffer ? data : JSON.stringify(data);
+    this.onmessage?.({ data: raw });
   }
   drop(code = 1006) {
     this.readyState = 3;
@@ -266,5 +279,48 @@ describe('心跳', () => {
     timers.advance(backoff(1));
     expect(sockets).toHaveLength(2);
     void last();
+  });
+});
+
+describe('卡圖', () => {
+  const ID = 'a'.repeat(64);
+
+  it('二進位訊息讀成 ArrayBuffer，拆開後交給卡圖的監聽者', () => {
+    const { conn, last, welcome } = setup();
+    expect(last().binaryType).toBe('arraybuffer');
+    welcome();
+    const events: ImageEvent[] = [];
+    conn.onImageEvent((e) => events.push(e));
+    const frame = encodeImageFrame(ID, 'image/webp', new Uint8Array([7, 8]).buffer)!;
+    last().receive(frame.buffer);
+    last().receive({ type: 'imagesMissing', ids: [ID] });
+    last().receive({ type: 'uploadFailed', id: ID, error: 'too-large' });
+    expect(events).toHaveLength(3);
+    const first = events[0]!;
+    expect(first.type === 'image' && first.frame.id).toBe(ID);
+    expect(first.type === 'image' && [...new Uint8Array(first.frame.data)]).toEqual([7, 8]);
+    expect(events[1]).toEqual({ type: 'imagesMissing', ids: [ID] });
+    expect(events[2]).toEqual({ type: 'uploadFailed', id: ID, error: 'too-large' });
+  });
+
+  it('沒有連線時不送卡圖，也不要卡圖', () => {
+    const { conn, last } = setup();
+    last().open();
+    const frame = encodeImageFrame(ID, 'image/webp', new Uint8Array([1]).buffer)!;
+    expect(conn.sendImage(frame)).toBe(false);
+    expect(conn.requestImages([ID])).toBe(false);
+    expect(last().binaries).toEqual([]);
+  });
+
+  it('連上後上傳卡圖，要卡圖時太多張就分批', () => {
+    const { conn, last, welcome } = setup();
+    welcome();
+    const frame = encodeImageFrame(ID, 'image/webp', new Uint8Array([1]).buffer)!;
+    expect(conn.sendImage(frame)).toBe(true);
+    expect(decodeImageFrame(last().binaries[0]!.buffer as ArrayBuffer)?.id).toBe(ID);
+
+    expect(conn.requestImages(Array(150).fill(ID))).toBe(true);
+    const requests = last().messages.filter((m) => (m as { type: string }).type === 'images');
+    expect(requests.map((m) => (m as { ids: string[] }).ids.length)).toEqual([100, 50]);
   });
 });

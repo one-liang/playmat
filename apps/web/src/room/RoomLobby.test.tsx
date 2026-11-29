@@ -10,6 +10,7 @@ import { BASIC_PROFILE } from '../profiles/builtin';
 import { ToastProvider } from '../ui/Toast';
 import type { RoomConnection } from './connection';
 import { RoomLobby } from './RoomLobby';
+import type { UploadProblem } from './upload';
 
 const seat = (name: string, patch: Partial<SeatView> = {}): SeatView => ({
   name,
@@ -17,6 +18,7 @@ const seat = (name: string, patch: Partial<SeatView> = {}): SeatView => ({
   forfeitAt: null,
   deck: null,
   ready: false,
+  uploaded: false,
   rematch: false,
   ...patch,
 });
@@ -30,6 +32,7 @@ const room = (patch: Partial<RoomView> = {}): RoomView => ({
   score: [0, 0],
   game: 1,
   toss: null,
+  upload: null,
   now: 0,
   ...patch,
 });
@@ -51,14 +54,19 @@ async function seed() {
     updatedAt: 0,
   });
   store.close();
-  return { dbName, cardId: card!.id };
+  return { dbName, imageId: card!.imageId };
 }
 
-function renderLobby(view: RoomView, dbName = uniqueDbName()) {
+function renderLobby(
+  view: RoomView,
+  dbName = uniqueDbName(),
+  uploadProblem: UploadProblem | null = null,
+) {
   const act = vi.fn((action: RoomAction) => {
     void action;
     return Promise.resolve(null);
   });
+  const onRetryUpload = vi.fn();
   const connection = { act } as unknown as RoomConnection;
   const utils = render(
     <ToastProvider>
@@ -66,11 +74,16 @@ function renderLobby(view: RoomView, dbName = uniqueDbName()) {
         openStore={() => CollectionStore.open(dbName)}
         createProcessor={() => fakeProcessor()}
       >
-        <RoomLobby room={view} connection={connection} />
+        <RoomLobby
+          room={view}
+          connection={connection}
+          uploadProblem={uploadProblem}
+          onRetryUpload={onRetryUpload}
+        />
       </CollectionProvider>
     </ToastProvider>,
   );
-  return { act, ...utils };
+  return { act, onRetryUpload, ...utils };
 }
 
 describe('開局前的房間', () => {
@@ -83,16 +96,19 @@ describe('開局前的房間', () => {
     expect(screen.getByText('等待對手加入')).toBeInTheDocument();
   });
 
-  it('選牌組時送出每種卡片的張數和標籤，再按準備好了', async () => {
+  it('選牌組時送出每種卡片的卡圖識別碼、張數和標籤，再按準備好了', async () => {
     const user = userEvent.setup();
-    const { dbName, cardId } = await seed();
+    const { dbName, imageId } = await seed();
     const { act, rerender } = renderLobby(room(), dbName);
     expect(screen.getByText('選一副牌組。')).toBeInTheDocument();
 
     await user.selectOptions(await screen.findByLabelText('牌組'), '火焰牌組（12 張）');
     expect(act).toHaveBeenCalledWith({
       type: 'deck',
-      deck: { back: null, cards: [{ cardId, name: '火焰', count: 12, tags: ['基本'] }] },
+      deck: {
+        back: null,
+        cards: [{ cardId: imageId, name: '火焰', count: 12, tags: ['基本'] }],
+      },
     });
 
     const withDeck = room({
@@ -117,12 +133,65 @@ describe('開局前的房間', () => {
   it('雙方都看得到對方的牌組張數和是否符合規則', () => {
     renderLobby(
       room({
-        players: [seat('阿哲'), seat('小美', { deck: { total: 58, ok: false }, ready: true })],
+        players: [
+          seat('阿哲'),
+          seat('小美', { deck: { total: 58, ok: false }, ready: true, uploaded: true }),
+        ],
       }),
     );
     const theirs = screen.getByRole('region', { name: '小美' });
     expect(within(theirs).getByText('58 張，不符合組牌規則')).toBeInTheDocument();
     expect(within(theirs).getByText('準備好了')).toBeInTheDocument();
+  });
+
+  it('按了準備好了之後顯示卡圖上傳進度', () => {
+    renderLobby(
+      room({
+        players: [seat('阿哲', { deck: { total: 12, ok: true }, ready: true }), seat('小美')],
+        upload: { total: 5, missing: ['a'.repeat(64), 'b'.repeat(64)] },
+      }),
+    );
+    expect(screen.getByText('正在上傳卡圖 3／5')).toBeInTheDocument();
+    expect(
+      screen.getByText('卡圖先存在房間裡，對手要等看得到那張牌時才拿得到。'),
+    ).toBeInTheDocument();
+    const bar = screen.getByRole('progressbar', { name: '卡圖上傳進度' });
+    expect(bar).toHaveAttribute('aria-valuenow', '3');
+    expect(bar).toHaveAttribute('aria-valuemax', '5');
+    const mine = screen.getByRole('region', { name: '阿哲' });
+    expect(within(mine).getByText('上傳卡圖中')).toBeInTheDocument();
+  });
+
+  it('上傳停下來時說明原因，可以再試一次', async () => {
+    const user = userEvent.setup();
+    const { onRetryUpload } = renderLobby(
+      room({
+        players: [seat('阿哲', { deck: { total: 12, ok: true }, ready: true }), seat('小美')],
+        upload: { total: 5, missing: ['a'.repeat(64)] },
+      }),
+      uniqueDbName(),
+      'too-large',
+    );
+    expect(screen.getByText('卡圖沒有傳完')).toBeInTheDocument();
+    expect(screen.getByText('卡圖太大，房間存不下。')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '再試一次' }));
+    expect(onRetryUpload).toHaveBeenCalled();
+  });
+
+  it('自己傳完了、對手還在傳，就等對手', () => {
+    const deck = { total: 12, ok: true };
+    renderLobby(
+      room({
+        players: [
+          seat('阿哲', { deck, ready: true, uploaded: true }),
+          seat('小美', { deck, ready: true }),
+        ],
+        upload: { total: 5, missing: [] },
+      }),
+    );
+    expect(screen.getByText('等待小美上傳卡圖。')).toBeInTheDocument();
+    const theirs = screen.getByRole('region', { name: '小美' });
+    expect(within(theirs).getByText('上傳卡圖中')).toBeInTheDocument();
   });
 
   it('猜硬幣：只有加入的一方看得到正反面按鈕', async () => {

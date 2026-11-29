@@ -1,6 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
 import { CardImage } from '../collection/CardImage';
-import type { CardRecord } from '../collection/types';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
 import { Button } from '../ui/Button';
@@ -280,23 +279,29 @@ export function ShortcutsDialog({
   );
 }
 
-/** 放大看一張牌。 */
+/** 放大看一張牌。找不到卡圖時只顯示卡名。 */
 export function ZoomDialog({
   card,
-  record,
+  imageId,
   onClose,
 }: {
   card: { cardId: string; name: string };
-  record: CardRecord | undefined;
+  imageId: string | null;
   onClose: () => void;
 }) {
+  const name = <p>{card.name}</p>;
   return (
     <Dialog open title={card.name} onClose={onClose} size="lg">
       <div className={styles.zoom}>
-        {record ? (
-          <CardImage imageId={record.imageId} alt={card.name} className={styles.zoomImage} />
+        {imageId ? (
+          <CardImage
+            imageId={imageId}
+            alt={card.name}
+            className={styles.zoomImage}
+            fallback={name}
+          />
         ) : (
-          <p>{card.name}</p>
+          name
         )}
       </div>
     </Dialog>
