@@ -170,3 +170,27 @@ export function projectFor(state: TableState, viewer: Seat): PlayerView {
     result: state.result ? { ...state.result } : null,
   };
 }
+
+/**
+ * 這位玩家看過哪些屬於 owner 的卡圖：現在看得到正面的牌、紀錄裡當時看得到的牌，再加上 owner 的牌背。
+ * 伺服器依這份清單決定能不能把對手的卡圖給這位玩家，沒看過的一律不給。
+ */
+export function seenImages(state: TableState, viewer: Seat, owner: Seat): Set<string> {
+  const seen = new Set<string>();
+  const back = state.players[owner].back;
+  if (back) seen.add(back);
+  for (const card of Object.values(state.cards)) {
+    if (card.owner === owner && seesCard(state, card.id, viewer)) seen.add(card.cardId);
+  }
+  const visit = (card: LogCard) => {
+    if (card.owner === owner && card.seenBy.includes(viewer)) seen.add(card.cardId);
+    return card;
+  };
+  for (const entry of state.log) {
+    mapLogEvent(entry.event, visit, (place) => {
+      if (place.under) visit(place.under);
+      return place;
+    });
+  }
+  return seen;
+}

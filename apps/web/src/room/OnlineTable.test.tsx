@@ -41,6 +41,7 @@ const seat = (name: string, patch: Partial<SeatView> = {}): SeatView => ({
   forfeitAt: null,
   deck: { total: 12, ok: true },
   ready: false,
+  uploaded: true,
   rematch: false,
   ...patch,
 });
@@ -55,6 +56,7 @@ function renderTable(state: TableState, patch: Partial<RoomView> = {}) {
     score: [0, 0],
     game: 1,
     toss: null,
+    upload: null,
     now: Date.now(),
     ...patch,
   };

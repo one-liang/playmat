@@ -99,7 +99,7 @@ export function CardPreview({ target, anchor }: { target: CardTarget; anchor: DO
           <CardFace
             view={view}
             back={ctx.sides[target.owner].back}
-            cardsById={ctx.cardsById}
+            imageOf={ctx.imageOf}
             className={styles.previewImage}
           />
           <p className={styles.previewName}>{cardLabel(view, ctx.names[target.owner])}</p>
@@ -190,7 +190,7 @@ export function DragGhost({
         <CardFace
           view={target.view}
           back={ctx.sides[target.owner].back}
-          cardsById={ctx.cardsById}
+          imageOf={ctx.imageOf}
           className={styles.ghostFace}
         />
       </div>

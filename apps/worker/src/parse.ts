@@ -3,7 +3,9 @@
  * 通過的話重新組出只含已知欄位的物件，多餘的欄位一律丟掉。
  */
 import {
+  IMAGES_REQUEST_MAX,
   NAME_MAX_LENGTH,
+  isImageId,
   validateLayout,
   type CardRef,
   type ClientMessage,
@@ -28,7 +30,6 @@ export const MESSAGE_MAX_LENGTH = 256 * 1024;
 export const BODY_MAX_BYTES = 64 * 1024;
 
 const ID_MAX = 64;
-const CARD_ID_MAX = 128;
 const TEXT_MAX = 100;
 const TAG_MAX = 40;
 const COUNT_MAX = 999;
@@ -67,6 +68,11 @@ function finite(v: unknown): number {
 
 function oneOf<T extends string | number>(v: unknown, options: readonly T[]): T {
   return options.includes(v as T) ? (v as T) : invalid();
+}
+
+/** 卡圖識別碼：卡圖內容的 SHA-256。 */
+function imageId(v: unknown): string {
+  return isImageId(v) ? v : invalid();
 }
 
 function optional<T>(v: unknown, parse: (v: unknown) => T): T | undefined {
@@ -191,7 +197,7 @@ export const DECK_MAX_CARDS = 1000;
 function deckEntry(v: unknown): RoomDeckEntry {
   const o = obj(v);
   return {
-    cardId: str(o.cardId, CARD_ID_MAX),
+    cardId: imageId(o.cardId),
     name: str(o.name, TEXT_MAX),
     count: int(o.count, 1, COUNT_MAX),
     tags: o.tags === undefined ? [] : arr(o.tags, 50).map((t) => str(t, TAG_MAX)),
@@ -203,7 +209,7 @@ function deck(v: unknown): RoomDeck {
   const cards = arr(o.cards, 500).map(deckEntry);
   const total = cards.reduce((sum, c) => sum + c.count, 0);
   if (total < 1 || total > DECK_MAX_CARDS) invalid();
-  return { back: o.back === null ? null : str(o.back, CARD_ID_MAX), cards };
+  return { back: o.back === null ? null : imageId(o.back), cards };
 }
 
 // ---- 牌桌操作 ----
@@ -320,6 +326,9 @@ function parseMessageData(data: unknown): ClientMessage | null {
     const o = obj(data);
     if (o.type === 'hello') {
       return { type: 'hello', protocol: int(o.protocol, 0, 1e6), token: str(o.token, 128) };
+    }
+    if (o.type === 'images') {
+      return { type: 'images', ids: arr(o.ids, IMAGES_REQUEST_MAX).map(imageId) };
     }
     const id = int(o.id, 0, 2 ** 31 - 1);
     switch (o.type) {

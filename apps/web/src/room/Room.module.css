@@ -225,7 +225,8 @@
   white-space: nowrap;
 }
 
-.ready {
+.ready,
+.uploading {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -241,6 +242,30 @@
 
 .ready svg {
   color: var(--ok);
+}
+
+.uploading {
+  color: var(--text-muted);
+}
+
+.uploading svg {
+  color: var(--text-muted);
+}
+
+/* 卡圖上傳進度：跟收藏匯入的進度條一樣 */
+.progress {
+  height: 4px;
+  margin-top: var(--space-1);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--text-muted);
+  transition: width var(--duration) var(--ease-out);
 }
 
 .facts {
@@ -353,6 +378,10 @@
 @media (prefers-reduced-motion: reduce) {
   .spinner {
     animation: none;
+  }
+
+  .progressFill {
+    transition: none;
   }
 }
 

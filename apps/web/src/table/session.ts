@@ -11,6 +11,7 @@ import type {
   TurnState,
 } from '@playmat/table-core';
 import { useCallback, useMemo } from 'react';
+import { useCollection } from '../collection/collection-context';
 import { zhTW } from '../strings/zh-TW';
 import { soloLog, soloSides, undoSeat } from './solo';
 
@@ -40,10 +41,14 @@ export interface TableSession {
   defaultActor: Seat;
   /** 現在能撤回的一方。 */
   undoBy: Seat | null;
+  /** 一張看得到的牌用哪一張卡圖；找不到時是 null，畫面改顯示卡名。 */
+  imageOf: (cardId: string) => string | null;
   act: (actor: Seat, op: Operation) => ActOutcome;
 }
 
 const everyone = () => true;
+/** 連線對戰的牌組直接用卡圖識別碼當卡片的識別碼。 */
+const sameId = (cardId: string) => cardId;
 
 /** 單人牌桌：一個人操作雙方，自己在下方，快捷鍵作用在目前回合的一方。 */
 export function useSoloSession(
@@ -52,6 +57,12 @@ export function useSoloSession(
 ): TableSession {
   const sides = useMemo(() => soloSides(state), [state]);
   const log = useMemo(() => soloLog(state), [state]);
+  // 單人牌桌的牌組用收藏裡卡片的識別碼，卡圖從收藏查
+  const { cards } = useCollection();
+  const imageOf = useMemo(() => {
+    const images = new Map(cards.map((c) => [c.id, c.imageId]));
+    return (cardId: string) => images.get(cardId) ?? null;
+  }, [cards]);
   const run = useCallback(
     (actor: Seat, op: Operation) => {
       const error = act(actor, op);
@@ -73,9 +84,10 @@ export function useSoloSession(
       controls: everyone,
       defaultActor: state.turn.active,
       undoBy: undoSeat(state),
+      imageOf,
       act: run,
     }),
-    [state, sides, log, run],
+    [state, sides, log, imageOf, run],
   );
 }
 
@@ -101,6 +113,7 @@ export function useOnlineSession(
       controls,
       defaultActor: seat,
       undoBy: view.canUndo ? seat : null,
+      imageOf: sameId,
       act: run,
     }),
     [view, seat, controls, run],

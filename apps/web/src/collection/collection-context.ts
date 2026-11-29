@@ -26,6 +26,8 @@ export interface CollectionValue {
   loadImage: (imageId: string) => Promise<string | null>;
   /** 已經讀過的卡圖網址，沒讀過回傳 undefined。 */
   peekImage: (imageId: string) => string | null | undefined;
+  /** 卡圖檔案本身，連線對戰上傳用；收藏裡沒有時回傳 null。 */
+  readImage: (imageId: string) => Promise<Blob | null>;
 }
 
 export const CollectionContext = createContext<CollectionValue | null>(null);
@@ -36,8 +38,11 @@ export function useCollection(): CollectionValue {
   return value;
 }
 
-/** 卡圖網址；enabled 為 false 時先不讀（例如還沒捲到畫面裡）。 */
-export function useCardImage(imageId: string, enabled = true): string | null {
+/**
+ * 卡圖網址；enabled 為 false 時先不讀（例如還沒捲到畫面裡）。
+ * 還在讀或還沒開始讀時是 undefined，讀不到是 null。
+ */
+export function useCardImage(imageId: string, enabled = true): string | null | undefined {
   const { loadImage, peekImage } = useCollection();
   const [loaded, setLoaded] = useState<{ id: string; url: string | null } | null>(null);
   const cached = peekImage(imageId);
@@ -54,5 +59,5 @@ export function useCardImage(imageId: string, enabled = true): string | null {
   }, [imageId, enabled, cached, loadImage]);
 
   if (cached !== undefined) return cached;
-  return loaded?.id === imageId ? loaded.url : null;
+  return loaded?.id === imageId ? loaded.url : undefined;
 }

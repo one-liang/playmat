@@ -223,6 +223,11 @@ export function CollectionProvider({
 
   const peekImage = useCallback((imageId: string) => urls.current.get(imageId), []);
 
+  const readImage = useCallback(
+    async (imageId: string) => (await storeRef.current?.getImage(imageId)) ?? null,
+    [],
+  );
+
   const value = useMemo<CollectionValue>(
     () => ({
       status,
@@ -239,6 +244,7 @@ export function CollectionProvider({
       setDeckBack,
       loadImage,
       peekImage,
+      readImage,
     }),
     [
       status,
@@ -255,6 +261,7 @@ export function CollectionProvider({
       setDeckBack,
       loadImage,
       peekImage,
+      readImage,
     ],
   );
 

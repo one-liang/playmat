@@ -9,7 +9,6 @@ import type {
   ZoneDef,
 } from '@playmat/table-core';
 import { createContext, useContext, type PointerEvent as ReactPointerEvent } from 'react';
-import type { CardRecord } from '../collection/types';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
 
@@ -30,7 +29,8 @@ export interface TableValue {
   sides: [PlayerSideView, PlayerSideView];
   names: readonly [string, string];
   active: Seat;
-  cardsById: ReadonlyMap<string, CardRecord>;
+  /** 一張看得到的牌用哪一張卡圖。 */
+  imageOf: (cardId: string) => string | null;
   /** 牌墊上那一方是不是在上面（版面轉 180 度）。 */
   mirrored: (seat: Seat) => boolean;
   run: (actor: Seat, op: Operation) => boolean;

@@ -1,5 +1,5 @@
 import type { RoomAction, RoomView, SeatView } from '@playmat/table-core';
-import { CircleAlert, CircleCheck, Copy, Wifi, WifiOff } from 'lucide-react';
+import { CircleAlert, CircleCheck, Copy, LoaderCircle, Wifi, WifiOff } from 'lucide-react';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { TopBar } from '../app/TopBar';
 import { useCollection } from '../collection/collection-context';
@@ -14,12 +14,29 @@ import { shareUrl } from './api';
 import type { RoomConnection } from './connection';
 import styles from './Room.module.css';
 import { lastRoomDeck, rememberRoomDeck, roomDeck } from './room-deck';
+import type { UploadProblem } from './upload';
 import { actionErrorText } from './useRoom';
 
 const r = zhTW.room;
 
-/** 開局前的房間：分享連結、選牌組、準備好了、猜硬幣、選先後攻。每一步只顯示下一個要做的動作。 */
-export function RoomLobby({ room, connection }: { room: RoomView; connection: RoomConnection }) {
+export interface RoomLobbyProps {
+  room: RoomView;
+  connection: RoomConnection;
+  /** 上傳卡圖停下來的原因；沒有問題時是 null。 */
+  uploadProblem?: UploadProblem | null;
+  onRetryUpload?: () => void;
+}
+
+/**
+ * 開局前的房間：分享連結、選牌組、準備好了、傳卡圖、猜硬幣、選先後攻。
+ * 每一步只顯示下一個要做的動作。
+ */
+export function RoomLobby({
+  room,
+  connection,
+  uploadProblem = null,
+  onRetryUpload,
+}: RoomLobbyProps) {
   const toast = useToast();
   const you = room.you;
   const opp = other(you);
@@ -60,7 +77,15 @@ export function RoomLobby({ room, connection }: { room: RoomView; connection: Ro
           )}
         </header>
 
-        <NextStep room={room} me={me} them={them} busy={busy} send={send} />
+        <NextStep
+          room={room}
+          me={me}
+          them={them}
+          busy={busy}
+          send={send}
+          uploadProblem={uploadProblem}
+          onRetryUpload={onRetryUpload}
+        />
 
         <div className={styles.seats}>
           <SeatPanel view={me} you>
@@ -86,12 +111,16 @@ function NextStep({
   them,
   busy,
   send,
+  uploadProblem,
+  onRetryUpload,
 }: {
   room: RoomView;
   me: SeatView;
   them: SeatView | null;
   busy: boolean;
   send: (action: RoomAction) => Promise<boolean>;
+  uploadProblem: UploadProblem | null;
+  onRetryUpload?: () => void;
 }) {
   const you = room.you;
   const side = (c: 'heads' | 'tails') => (c === 'heads' ? r.heads : r.tails);
@@ -100,7 +129,10 @@ function NextStep({
 
   let text: string;
   let detail: string | null = null;
+  // note 放在主句（和進度條）下面，補充說明；detail 放在主句上面，交代前因
+  let note: string | null = null;
   let actions: ReactNode = null;
+  let progress: ReactNode = null;
   const theirName = them?.name ?? '';
   const toss = room.toss;
 
@@ -155,6 +187,36 @@ function NextStep({
     text = r.stepDeck;
   } else if (!me.ready) {
     text = r.stepReady;
+  } else if (!me.uploaded && uploadProblem) {
+    text = r.stepUploadFailed;
+    note = r.uploadErrors[uploadProblem];
+    actions = (
+      <Button variant="primary" onClick={onRetryUpload}>
+        {r.retryUpload}
+      </Button>
+    );
+  } else if (!me.uploaded) {
+    const total = room.upload?.total ?? 0;
+    const done = total - (room.upload?.missing.length ?? 0);
+    text = fill(r.stepUpload, { done, total });
+    note = r.uploadPrivacy;
+    progress = (
+      <div
+        className={styles.progress}
+        role="progressbar"
+        aria-label={r.uploadProgress}
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={done}
+      >
+        <div
+          className={styles.progressFill}
+          style={{ width: `${total > 0 ? (done / total) * 100 : 0}%` }}
+        />
+      </div>
+    );
+  } else if (them && them.ready && !them.uploaded) {
+    text = fill(r.stepWaitUpload, { name: theirName });
   } else {
     text = fill(r.stepWaitReady, { name: theirName });
   }
@@ -164,6 +226,8 @@ function NextStep({
       <div className={styles.stepText}>
         {detail && <p className={styles.stepDetail}>{detail}</p>}
         <p className={styles.stepMain}>{text}</p>
+        {progress}
+        {note && <p className={styles.stepDetail}>{note}</p>}
       </div>
       {actions && <div className={styles.stepActions}>{actions}</div>}
     </section>
@@ -233,12 +297,18 @@ function SeatPanel({
     <section className={styles.seat} aria-label={view.name}>
       <header className={styles.seatHeader}>
         <h2 className={styles.seatName}>{you ? fill(r.you, { name: view.name }) : view.name}</h2>
-        {view.ready && (
-          <span className={styles.ready}>
-            <CircleCheck size={14} aria-hidden />
-            {r.readyChip}
-          </span>
-        )}
+        {view.ready &&
+          (view.uploaded ? (
+            <span className={styles.ready}>
+              <CircleCheck size={14} aria-hidden />
+              {r.readyChip}
+            </span>
+          ) : (
+            <span className={styles.uploading}>
+              <LoaderCircle size={14} className={styles.spinner} aria-hidden />
+              {r.uploadingChip}
+            </span>
+          ))}
       </header>
       <ul className={styles.facts}>
         <li className={view.connected ? styles.fact : styles.factWarn}>

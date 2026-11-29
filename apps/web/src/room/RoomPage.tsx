@@ -2,6 +2,7 @@ import { normalizeRoomCode, type RoomInfo } from '@playmat/table-core';
 import { LoaderCircle, RotateCw } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { TopBar } from '../app/TopBar';
+import { CollectionContext } from '../collection/collection-context';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
 import { Button } from '../ui/Button';
@@ -20,7 +21,7 @@ import {
 import { OnlineTable } from './OnlineTable';
 import { RoomLobby } from './RoomLobby';
 import styles from './Room.module.css';
-import { useRoomConnection } from './useRoom';
+import { useRoomConnection, useRoomImages } from './useRoom';
 
 const r = zhTW.room;
 
@@ -255,6 +256,7 @@ function ClosedScreen({ reason, onRetry }: { reason: CloseReason | null; onRetry
 function RoomSession({ code, credential }: { code: string; credential: RoomCredential }) {
   const toast = useToast();
   const { connection, snapshot } = useRoomConnection(code, credential.token);
+  const { uploader, uploadProblem, tableCollection } = useRoomImages(connection);
 
   useEffect(
     () =>
@@ -282,15 +284,22 @@ function RoomSession({ code, credential }: { code: string; credential: RoomCrede
   return (
     <>
       {!inGame ? (
-        <RoomLobby room={room} connection={connection} />
-      ) : snapshot.view ? (
-        <OnlineTable
-          key={room.game}
+        <RoomLobby
           room={room}
-          view={snapshot.view}
-          clockOffset={snapshot.clockOffset}
           connection={connection}
+          uploadProblem={uploadProblem}
+          onRetryUpload={() => uploader.retry()}
         />
+      ) : snapshot.view ? (
+        <CollectionContext.Provider value={tableCollection}>
+          <OnlineTable
+            key={room.game}
+            room={room}
+            view={snapshot.view}
+            clockOffset={snapshot.clockOffset}
+            connection={connection}
+          />
+        </CollectionContext.Provider>
       ) : (
         <Loading text={r.connecting} />
       )}

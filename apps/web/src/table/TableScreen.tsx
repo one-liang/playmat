@@ -23,7 +23,6 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
-import { useCollection } from '../collection/collection-context';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
 import { Button } from '../ui/Button';
@@ -128,8 +127,6 @@ export function TableScreen({
   shortcutsNote,
 }: TableScreenProps) {
   const toast = useToast();
-  const { cards } = useCollection();
-  const cardsById = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards]);
   const { profile, sides, log, bottom, controls, undoBy, act, defaultActor } = session;
   const top = other(bottom);
   const mat = useMemo(() => matLayout(profile.layout), [profile]);
@@ -574,7 +571,7 @@ export function TableScreen({
     sides,
     names,
     active,
-    cardsById,
+    imageOf: session.imageOf,
     mirrored: (seat) => seat !== bottom,
     run,
     selected,
@@ -863,7 +860,7 @@ export function TableScreen({
         {zoomCard && (
           <ZoomDialog
             card={zoomCard}
-            record={cardsById.get(zoomCard.cardId)}
+            imageId={session.imageOf(zoomCard.cardId)}
             onClose={() => setZoomCard(null)}
           />
         )}

@@ -1,18 +1,23 @@
 /**
- * 房間的 WebSocket 連線：hello、心跳、斷線自動重連、動作與回覆的對應、紀錄的增量合併。
+ * 房間的 WebSocket 連線：hello、心跳、斷線自動重連、動作與回覆的對應、紀錄的增量合併，
+ * 以及卡圖的收發（二進位訊息）。
  * 不依賴 React；畫面用 subscribe 和 getSnapshot 接上（useSyncExternalStore）。
  */
 import {
   CLOSE_CODES,
   HEARTBEAT_PING,
   HEARTBEAT_PONG,
+  IMAGES_REQUEST_MAX,
   PROTOCOL_VERSION,
+  decodeImageFrame,
   type ActionError,
+  type ImageFrame,
   type PlayerView,
   type RoomAction,
   type RoomView,
   type Seat,
   type ServerMessage,
+  type UploadError,
 } from '@playmat/table-core';
 
 /**
@@ -46,10 +51,17 @@ export interface RoomSnapshot {
   clockOffset: number;
 }
 
+/** 卡圖相關的訊息：收到一張卡圖、要的卡圖給不了、上傳的卡圖沒存進去。 */
+export type ImageEvent =
+  | { type: 'image'; frame: ImageFrame }
+  | { type: 'imagesMissing'; ids: string[] }
+  | { type: 'uploadFailed'; id: string | null; error: UploadError };
+
 /** 測試可以換成假的 WebSocket。 */
 export interface SocketLike {
   readonly readyState: number;
-  send(data: string): void;
+  binaryType?: string;
+  send(data: string | Uint8Array<ArrayBuffer>): void;
   close(code?: number, reason?: string): void;
   onopen: (() => void) | null;
   onmessage: ((event: { data: unknown }) => void) | null;
@@ -111,6 +123,7 @@ export class RoomConnection {
   };
   private readonly listeners = new Set<() => void>();
   private readonly noticeListeners = new Set<(code: string) => void>();
+  private readonly imageListeners = new Set<(event: ImageEvent) => void>();
   private readonly pending = new Map<number, (result: ActionResult) => void>();
   private socket: SocketLike | null = null;
   private nextId = 1;
@@ -144,6 +157,12 @@ export class RoomConnection {
   onNotice(listener: (code: string) => void): () => void {
     this.noticeListeners.add(listener);
     return () => this.noticeListeners.delete(listener);
+  }
+
+  /** 卡圖相關的訊息。 */
+  onImageEvent(listener: (event: ImageEvent) => void): () => void {
+    this.imageListeners.add(listener);
+    return () => this.imageListeners.delete(listener);
   }
 
   start(): void {
@@ -184,6 +203,33 @@ export class RoomConnection {
     });
   }
 
+  /** 上傳一張卡圖（encodeImageFrame 包好的）。沒有連線時回傳 false，什麼都沒送出。 */
+  sendImage(frame: Uint8Array<ArrayBuffer>): boolean {
+    const socket = this.openSocket();
+    if (!socket) return false;
+    socket.send(frame);
+    return true;
+  }
+
+  /** 向伺服器要對手的卡圖，太多張時分批送出。沒有連線時回傳 false。 */
+  requestImages(ids: readonly string[]): boolean {
+    const socket = this.openSocket();
+    if (!socket) return false;
+    for (let i = 0; i < ids.length; i += IMAGES_REQUEST_MAX) {
+      socket.send(JSON.stringify({ type: 'images', ids: ids.slice(i, i + IMAGES_REQUEST_MAX) }));
+    }
+    return true;
+  }
+
+  private openSocket(): SocketLike | null {
+    const socket = this.socket;
+    return this.snapshot.status === 'open' && socket?.readyState === OPEN ? socket : null;
+  }
+
+  private emitImage(event: ImageEvent) {
+    for (const listener of this.imageListeners) listener(event);
+  }
+
   private update(patch: Partial<RoomSnapshot>) {
     this.snapshot = { ...this.snapshot, ...patch };
     for (const listener of this.listeners) listener();
@@ -193,13 +239,21 @@ export class RoomConnection {
     this.update({ status: this.attempts === 0 ? 'connecting' : 'reconnecting', reason: null });
     const socket = this.createSocket(this.options.url);
     this.socket = socket;
+    socket.binaryType = 'arraybuffer';
     socket.onopen = () => {
       socket.send(
         JSON.stringify({ type: 'hello', protocol: PROTOCOL_VERSION, token: this.options.token }),
       );
     };
     socket.onmessage = (event) => {
-      if (this.socket !== socket || typeof event.data !== 'string') return;
+      if (this.socket !== socket) return;
+      if (event.data instanceof ArrayBuffer) {
+        this.alive();
+        const frame = decodeImageFrame(event.data);
+        if (frame) this.emitImage({ type: 'image', frame });
+        return;
+      }
+      if (typeof event.data !== 'string') return;
       this.alive();
       if (event.data === HEARTBEAT_PONG) return;
       let message: ServerMessage;
@@ -245,6 +299,12 @@ export class RoomConnection {
       }
       case 'notice':
         for (const listener of this.noticeListeners) listener(message.code);
+        return;
+      case 'imagesMissing':
+        this.emitImage({ type: 'imagesMissing', ids: message.ids });
+        return;
+      case 'uploadFailed':
+        this.emitImage({ type: 'uploadFailed', id: message.id, error: message.error });
         return;
     }
   }

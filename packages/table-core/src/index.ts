@@ -4,13 +4,13 @@
  */
 
 /** 前後端連線協定的版本，兩邊不一致時拒絕連線。 */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 export type * from './types';
 export { cryptoRng, seededRng, type RandomSource, type Rng } from './rng';
 export { createTable } from './table';
 export { validateLayout, type LayoutProblem } from './profile';
-export { projectEntry, projectFor } from './projection';
+export { projectEntry, projectFor, seenImages } from './projection';
 export { canSee, canUndo, seesCard } from './rules';
 export { addWin, apply, forfeit, runSetup, type SetupResult } from './operations';
 export { checkDeck, type DeckCheck, type DeckCheckEntry, type NameCount } from './deck';
