@@ -1,6 +1,7 @@
 import type { TableProfile } from '@playmat/table-core';
 import {
   ArrowLeft,
+  ChartColumn,
   ImageUp,
   Maximize2,
   Minus,
@@ -29,7 +30,7 @@ import { findProfile } from '../profiles/builtin';
 import { useProfiles } from '../profiles/useProfiles';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
-import { Button } from '../ui/Button';
+import { Button, ButtonLink } from '../ui/Button';
 import { SelectField, TextInput } from '../ui/TextField';
 import { useToast } from '../ui/toast-context';
 import { CardBack } from './CardBack';
@@ -128,6 +129,9 @@ function DeckEditor({ deck, profiles }: { deck: DeckRecord; profiles: readonly T
             </span>
           )}
         </div>
+        <ButtonLink size="sm" icon={<ChartColumn />} href={`#/simulate/${deck.id}`}>
+          {s.simulate}
+        </ButtonLink>
         <div className={styles.paneSwitch} role="group" aria-label={s.viewLabel}>
           <button
             type="button"

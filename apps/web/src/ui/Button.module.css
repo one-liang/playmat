@@ -11,6 +11,7 @@
   font-weight: var(--weight-strong);
   line-height: 1;
   white-space: nowrap;
+  text-decoration: none;
   cursor: pointer;
   transition:
     background-color var(--duration-fast) var(--ease-out),

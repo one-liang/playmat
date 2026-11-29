@@ -1,5 +1,5 @@
 import { LoaderCircle } from 'lucide-react';
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react';
 import { zhTW } from '../strings/zh-TW';
 import styles from './Button.module.css';
 
@@ -44,5 +44,37 @@ export function Button({
       {children !== undefined && <span>{children}</span>}
       {loading && <span className="visually-hidden">{zhTW.ui.loading}</span>}
     </button>
+  );
+}
+
+export interface ButtonLinkProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
+  variant?: 'secondary' | 'ghost';
+  size?: 'sm' | 'md';
+  icon?: ReactNode;
+}
+
+/** 長得像按鈕的連結，用在換頁的地方。 */
+export function ButtonLink({
+  variant = 'secondary',
+  size = 'md',
+  icon,
+  className,
+  children,
+  ...rest
+}: ButtonLinkProps) {
+  return (
+    <a
+      className={[styles.button, styles[variant], styles[size], className]
+        .filter(Boolean)
+        .join(' ')}
+      {...rest}
+    >
+      {icon && (
+        <span className={styles.icon} aria-hidden>
+          {icon}
+        </span>
+      )}
+      {children !== undefined && <span>{children}</span>}
+    </a>
   );
 }
