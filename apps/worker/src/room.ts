@@ -3,28 +3,40 @@ import {
   CLOSE_CODES,
   HEARTBEAT_PING,
   HEARTBEAT_PONG,
+  IMAGE_MAX_BYTES,
   PROTOCOL_VERSION,
   cryptoRng,
+  decodeImageFrame,
+  encodeImageFrame,
+  imageFrameId,
+  seenImages,
   type ActionMessage,
   type HelloMessage,
   type RoomAction,
   type Seat,
   type ServerMessage,
   type TableProfile,
+  type UploadError,
 } from '@playmat/table-core';
 import { parseClientMessage } from './parse';
 import {
   DEFAULT_TIMING,
   act,
   createRoom,
+  dropImages,
+  imageProblem,
+  isUploaded,
   joinRoom,
   markConnected,
   markDisconnected,
   nextDeadline,
+  restoreRoom,
   roomViewFor,
   runDeadlines,
   seatOf,
+  storeImage,
   tableViewFor,
+  unusedImages,
   type RoomState,
   type RoomTiming,
 } from './room-state';
@@ -49,6 +61,14 @@ export interface RoomSummary {
  */
 const CHECK_INTERVAL_MS = 60 * 60 * 1000;
 
+/**
+ * 每位玩家存在房間的卡圖總大小上限（bytes）。一副 60 種卡片的牌組約 10 MB，換過幾次牌組也夠。
+ * 超過時先刪掉現在的牌組用不到的卡圖。
+ */
+const SEAT_IMAGES_MAX_BYTES = 48 * 1024 * 1024;
+
+const other = (seat: Seat): Seat => (seat === 0 ? 1 : 0);
+
 function base64url(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes))
     .replace(/\+/g, '-')
@@ -61,9 +81,13 @@ function newToken(): string {
   return base64url(crypto.getRandomValues(new Uint8Array(24)));
 }
 
-async function hashToken(token: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+async function sha256Hex(data: ArrayBuffer | Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', data);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function hashToken(token: string): Promise<string> {
+  return sha256Hex(new TextEncoder().encode(token));
 }
 
 /** 測試可以用環境變數縮短期限；正式環境沒有設定，用預設值。 */
@@ -87,6 +111,7 @@ function attachmentOf(ws: WebSocket): Attachment {
  * 每個房間一個 Durable Object，名稱就是房間代碼（見 docs/adr/0002）。
  * 房間的規則在 room-state.ts；這裡負責存進 SQLite、收發 WebSocket、排 Alarm。
  * 整個房間存成 SQLite 裡的一列，每個操作只寫這一列。
+ * 卡圖一張存一列（見 docs/adr/0004），關房時跟房間一起刪除。
  */
 export class Room extends DurableObject<Env> {
   private room: RoomState | null;
@@ -101,7 +126,7 @@ export class Room extends DurableObject<Env> {
     const row = ctx.storage.sql
       .exec<{ data: string }>('SELECT data FROM room WHERE id = 1')
       .toArray()[0];
-    this.room = row ? (JSON.parse(row.data) as RoomState) : null;
+    this.room = row ? restoreRoom(JSON.parse(row.data) as RoomState) : null;
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(HEARTBEAT_PING, HEARTBEAT_PONG));
   }
 
@@ -163,12 +188,13 @@ export class Room extends DurableObject<Env> {
       ws.close(CLOSE_CODES.roomClosed, 'room closed');
       return;
     }
+    const { seat } = attachmentOf(ws);
     if (typeof message !== 'string') {
-      ws.close(1003, 'text only');
+      if (seat === null) ws.close(1008, 'hello first');
+      else await this.receiveImage(ws, seat, message);
       return;
     }
     const parsed = parseClientMessage(message);
-    const { seat } = attachmentOf(ws);
 
     if (seat === null) {
       if (parsed.ok && parsed.message.type === 'hello') await this.hello(ws, parsed.message);
@@ -179,6 +205,10 @@ export class Room extends DurableObject<Env> {
       const id = parsed.ok ? null : parsed.id;
       if (id === null) ws.close(1008, 'bad message');
       else this.send(ws, { type: 'result', id, error: 'bad-message' });
+      return;
+    }
+    if (parsed.message.type === 'images') {
+      this.sendImages(ws, seat, parsed.message.ids);
       return;
     }
     await this.handleAction(ws, seat, parsed.message);
@@ -281,6 +311,122 @@ export class Room extends DurableObject<Env> {
     if (next && next.phase !== before.phase) await this.syncAlarm();
   }
 
+  /**
+   * 收下一張上傳的卡圖：核對內容的 SHA-256 和識別碼相符、是現在的牌組用得到的，才存進 SQLite。
+   * 存好了只把新的房間狀態送給上傳的人；對手只在這位玩家傳完全部卡圖時收到更新，
+   * 看不出一共傳了幾張。
+   */
+  private async receiveImage(ws: WebSocket, seat: Seat, buffer: ArrayBuffer): Promise<void> {
+    const fail = (id: string | null, error: UploadError) =>
+      this.send(ws, { type: 'uploadFailed', id, error });
+    const id = imageFrameId(buffer);
+    if (!id) return fail(null, 'bad-image');
+    const frame = decodeImageFrame(buffer);
+    if (!frame) return fail(id, 'bad-image');
+    if (frame.data.byteLength > IMAGE_MAX_BYTES) return fail(id, 'too-large');
+    if ((await sha256Hex(frame.data)) !== id) return fail(id, 'bad-image');
+
+    // 算雜湊的時候可能處理了別的訊息，從這裡開始用最新的狀態，到寫入都沒有 await
+    const before = this.room;
+    if (!before) return;
+    const problem = imageProblem(before, seat, id);
+    if (problem) return fail(id, problem);
+    if (before.seats[seat]!.images.includes(id)) {
+      this.sendRoom(seat);
+      return;
+    }
+
+    let next = before;
+    const drop: string[] = [];
+    if (this.imageBytes(seat) + frame.data.byteLength > SEAT_IMAGES_MAX_BYTES) {
+      drop.push(...unusedImages(before, seat));
+      next = dropImages(before, seat, drop);
+      const kept = this.imageBytes(seat) - this.imageBytes(seat, drop);
+      if (kept + frame.data.byteLength > SEAT_IMAGES_MAX_BYTES) return fail(id, 'too-large');
+    }
+    next = storeImage(next, seat, id);
+    try {
+      this.ctx.storage.transactionSync(() => {
+        const sql = this.ctx.storage.sql;
+        for (const old of drop) sql.exec('DELETE FROM images WHERE seat = ? AND id = ?', seat, old);
+        sql.exec(
+          'INSERT OR REPLACE INTO images (seat, id, type, data) VALUES (?, ?, ?, ?)',
+          seat,
+          id,
+          frame.type,
+          frame.data,
+        );
+        this.room = next;
+        this.save();
+      });
+    } catch (error) {
+      // 存不進去（例如今天的免費額度用完了）：整筆交易取消，狀態還原
+      console.error(error);
+      this.room = before;
+      return fail(id, 'unavailable');
+    }
+    const finished = isUploaded(next.seats[seat]) && !isUploaded(before.seats[seat]);
+    if (finished || next.phase !== before.phase) this.broadcastRoom();
+    else this.sendRoom(seat);
+  }
+
+  /** 對手要的卡圖：只給這位玩家已經看過正面的牌的卡圖，其他的回覆給不了。 */
+  private sendImages(ws: WebSocket, seat: Seat, ids: readonly string[]): void {
+    const room = this.room!;
+    const owner = other(seat);
+    const seen = room.table ? seenImages(room.table, seat, owner) : new Set<string>();
+    const stored = new Set(room.seats[owner]?.images ?? []);
+    const missing: string[] = [];
+    for (const id of new Set(ids)) {
+      const row =
+        seen.has(id) && stored.has(id)
+          ? this.ctx.storage.sql
+              .exec<{ type: string; data: ArrayBuffer }>(
+                'SELECT type, data FROM images WHERE seat = ? AND id = ?',
+                owner,
+                id,
+              )
+              .toArray()[0]
+          : undefined;
+      const frame = row ? encodeImageFrame(id, row.type, row.data) : null;
+      if (!frame) {
+        missing.push(id);
+        continue;
+      }
+      try {
+        ws.send(frame);
+      } catch {
+        return;
+      }
+    }
+    if (missing.length > 0) this.send(ws, { type: 'imagesMissing', ids: missing });
+  }
+
+  /** 這位玩家存在房間的卡圖總大小；給了 only 就只算這幾張。 */
+  private imageBytes(seat: Seat, only?: readonly string[]): number {
+    const sql = this.ctx.storage.sql;
+    if (!only) {
+      return sql
+        .exec<{ n: number }>(
+          'SELECT COALESCE(SUM(length(data)), 0) AS n FROM images WHERE seat = ?',
+          seat,
+        )
+        .one().n;
+    }
+    let total = 0;
+    for (const id of only) {
+      const row = sql
+        .exec<{ n: number }>(
+          'SELECT length(data) AS n FROM images WHERE seat = ? AND id = ?',
+          seat,
+          id,
+        )
+        .toArray()[0];
+      total += row?.n ?? 0;
+    }
+    return total;
+  }
+
   private async socketGone(ws: WebSocket): Promise<void> {
     const { seat } = attachmentOf(ws);
     if (seat === null || !this.room) return;
@@ -338,8 +484,12 @@ export class Room extends DurableObject<Env> {
 
   private ensureTable(): void {
     if (this.tableReady) return;
-    this.ctx.storage.sql.exec(
+    const sql = this.ctx.storage.sql;
+    sql.exec(
       'CREATE TABLE IF NOT EXISTS room (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL)',
+    );
+    sql.exec(
+      'CREATE TABLE IF NOT EXISTS images (seat INTEGER NOT NULL, id TEXT NOT NULL, type TEXT NOT NULL, data BLOB NOT NULL, PRIMARY KEY (seat, id))',
     );
     this.tableReady = true;
   }
@@ -377,14 +527,15 @@ export class Room extends DurableObject<Env> {
     this.sendTo(1, message);
   }
 
-  private broadcastRoom(): void {
+  private sendRoom(seat: Seat): void {
     const room = this.room;
-    if (!room) return;
-    const now = Date.now();
-    for (const seat of [0, 1] as const) {
-      if (room.seats[seat])
-        this.sendTo(seat, { type: 'room', room: roomViewFor(room, seat, this.timing, now) });
-    }
+    if (!room?.seats[seat]) return;
+    this.sendTo(seat, { type: 'room', room: roomViewFor(room, seat, this.timing, Date.now()) });
+  }
+
+  private broadcastRoom(): void {
+    this.sendRoom(0);
+    this.sendRoom(1);
   }
 
   /**

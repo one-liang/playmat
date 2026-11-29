@@ -9,14 +9,25 @@ import { createTestHarness } from 'wrangler';
 import {
   CLOSE_CODES,
   PROTOCOL_VERSION,
+  decodeImageFrame,
+  encodeImageFrame,
   type ActionError,
+  type ImageFrame,
   type PlayerView,
   type RoomAction,
   type RoomTicket,
   type RoomView,
   type ServerMessage,
 } from '@playmat/table-core';
-import { guestDeck, hostDeck, profile } from './test-fixtures';
+import {
+  guestDeck,
+  guestImages,
+  hostDeck,
+  hostImages,
+  images,
+  profile,
+  type FixtureImage,
+} from './test-fixtures';
 
 const FORFEIT_MS = 1500;
 const CLOSE_MS = 2500;
@@ -68,6 +79,8 @@ async function joinRoom(code: string, name = '阿博'): Promise<RoomTicket> {
 /** 一條 WebSocket 連線：收到的訊息排隊，測試用 next() 依序等。 */
 class Client {
   private readonly queue: ServerMessage[] = [];
+  /** 收到的卡圖（二進位訊息）。 */
+  readonly frames: ImageFrame[] = [];
   private waiters: (() => void)[] = [];
   private nextId = 1;
   closed: { code: number; reason: string } | null = null;
@@ -75,8 +88,12 @@ class Client {
 
   private constructor(ws: WebSocket) {
     this.ws = ws;
+    ws.binaryType = 'arraybuffer';
     ws.addEventListener('message', (e) => {
-      if (typeof e.data === 'string' && e.data !== 'pong') {
+      if (e.data instanceof ArrayBuffer) {
+        const frame = decodeImageFrame(e.data);
+        if (frame) this.frames.push(frame);
+      } else if (typeof e.data === 'string' && e.data !== 'pong') {
         this.queue.push(JSON.parse(e.data) as ServerMessage);
       }
       this.wake();
@@ -117,6 +134,27 @@ class Client {
 
   sendRaw(data: unknown) {
     this.ws.send(typeof data === 'string' ? data : JSON.stringify(data));
+  }
+
+  /** 上傳一張卡圖，等到房間狀態裡不再缺這張。 */
+  async upload(image: FixtureImage): Promise<RoomView> {
+    this.ws.send(encodeImageFrame(image.id, image.type, image.data)!);
+    return this.room((r) => r.upload !== null && !r.upload.missing.includes(image.id));
+  }
+
+  async uploadAll(list: readonly FixtureImage[]): Promise<void> {
+    for (const image of list) await this.upload(image);
+  }
+
+  /** 等到收到這張卡圖。 */
+  async frame(id: string, timeoutMs = 5000): Promise<ImageFrame> {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      const found = this.frames.find((f) => f.id === id);
+      if (found) return found;
+      if (Date.now() > deadline) throw new Error('等不到卡圖');
+      await sleep(20);
+    }
   }
 
   /** 送出一個動作，等到它的 result。 */
@@ -189,16 +227,26 @@ afterEach(() => {
   for (const c of clients.splice(0)) if (!c.closed) c.close();
 });
 
-/** 建房、加入、雙方連上、選牌組、準備好了、猜硬幣、勝方選自己先攻。 */
-async function startGame() {
+/** 建房、加入、雙方連上、選牌組。 */
+async function lobby() {
   const hostTicket = await createRoom();
   const guestTicket = await joinRoom(hostTicket.code);
   const host = await Client.connect(hostTicket);
   const guest = await Client.connect(guestTicket);
   expect(await host.act({ type: 'deck', deck: hostDeck })).toBeNull();
   expect(await guest.act({ type: 'deck', deck: guestDeck })).toBeNull();
+  return { hostTicket, guestTicket, host, guest };
+}
+
+/** 選牌組、準備好了、傳卡圖、猜硬幣、勝方選自己先攻。 */
+async function startGame() {
+  const { hostTicket, guestTicket, host, guest } = await lobby();
   expect(await host.act({ type: 'ready', ready: true })).toBeNull();
   expect(await guest.act({ type: 'ready', ready: true })).toBeNull();
+  await host.uploadAll(hostImages);
+  await guest.uploadAll(guestImages);
+  // 最後一張傳完時雙方都會收到進入猜硬幣的房間狀態；對手那份已經被 upload 用掉了，看房主的
+  await host.room((r) => r.phase === 'toss');
   expect(await guest.act({ type: 'callCoin', call: 'heads' })).toBeNull();
   const room = await host.room((r) => r.phase === 'choose');
   const winner = room.toss!.winner === 0 ? host : guest;
@@ -304,8 +352,8 @@ describe('對局', () => {
     expect(hostHand.kind === 'hand' && hostHand.cards.length).toBe(3);
     expect(hostHand.kind === 'hand' && hostHand.cards.every((c) => !c.hidden)).toBe(true);
     const text = JSON.stringify(hostTable.view);
-    expect(text).not.toContain('img-rock');
-    expect(JSON.stringify(guestTable.view)).not.toContain('img-fire');
+    expect(text).not.toContain(images.rock.id);
+    expect(JSON.stringify(guestTable.view)).not.toContain(images.fire.id);
   });
 
   it('操作套用後推給雙方，只帶新增的紀錄', async () => {
@@ -343,6 +391,12 @@ describe('對局', () => {
     const lobby = await guest.room((r) => r.phase === 'lobby');
     expect(lobby).toMatchObject({ game: 2, score: [1, 0], toss: null });
     expect(lobby.players[0].deck).toEqual({ total: 6, ok: true });
+
+    // 牌組沒換，卡圖還在房間裡，不必重傳
+    expect(lobby.upload).toEqual({ total: 1, missing: [] });
+    expect(await host.act({ type: 'ready', ready: true })).toBeNull();
+    expect(await guest.act({ type: 'ready', ready: true })).toBeNull();
+    await guest.room((r) => r.phase === 'toss');
   });
 
   it('物件被移出記憶體後，狀態從 SQLite 還原，連線不斷', async () => {
@@ -360,6 +414,97 @@ describe('對局', () => {
       .getDurableObjectStorage('ROOMS', { name: hostTicket.code });
     const rows = await sql.exec('SELECT id FROM room');
     expect(rows).toHaveLength(1);
+  });
+});
+
+describe('卡圖', () => {
+  it('雙方都準備好了，要等兩邊的卡圖都傳完才猜硬幣', async () => {
+    const { host, guest } = await lobby();
+    expect(await host.act({ type: 'ready', ready: true })).toBeNull();
+    const mine = await host.room((r) => r.players[0].ready);
+    expect(mine.upload?.total).toBe(3);
+    expect([...mine.upload!.missing].sort()).toEqual(hostImages.map((i) => i.id).sort());
+    expect(await guest.act({ type: 'ready', ready: true })).toBeNull();
+    const both = await guest.room((r) => r.players[0].ready && r.players[1]?.ready === true);
+    expect(both.phase).toBe('lobby');
+    expect(both.players[0].uploaded).toBe(false);
+
+    await host.upload(images.fire);
+    await host.upload(images.water);
+    const last = await host.upload(images.hostBack);
+    expect(last.upload?.missing).toEqual([]);
+    // 對手只在全部傳完時收到一次更新，而且看不到卡圖識別碼
+    const seen = await guest.room((r) => r.players[0].uploaded);
+    expect(seen.phase).toBe('lobby');
+    expect(JSON.stringify(seen)).not.toContain(images.fire.id);
+
+    await guest.upload(images.rock);
+    await host.room((r) => r.phase === 'toss');
+  });
+
+  it('內容和識別碼對不上、牌組用不到、格式不對的卡圖都不收', async () => {
+    const { host } = await lobby();
+    const forged = encodeImageFrame(images.fire.id, 'image/webp', images.rock.data)!;
+    host.ws.send(forged);
+    expect(await host.next('uploadFailed')).toEqual({
+      type: 'uploadFailed',
+      id: images.fire.id,
+      error: 'bad-image',
+    });
+
+    host.ws.send(encodeImageFrame(images.rock.id, images.rock.type, images.rock.data)!);
+    expect((await host.next('uploadFailed')).error).toBe('not-needed');
+
+    host.ws.send(new Uint8Array([1, 2, 3]));
+    expect(await host.next('uploadFailed')).toEqual({
+      type: 'uploadFailed',
+      id: null,
+      error: 'bad-image',
+    });
+
+    // 連線還在，可以正常上傳
+    const room = await host.upload(images.fire);
+    expect(room.upload?.missing).not.toContain(images.fire.id);
+  });
+
+  it('對手在牌可見之前拿不到那張牌的卡圖，可見之後才拿得到', async () => {
+    const { host, guest, hostTable } = await startGame();
+    // 牌背一開始就看得到
+    guest.sendRaw({ type: 'images', ids: [images.hostBack.id] });
+    const back = await guest.frame(images.hostBack.id);
+    expect([...new Uint8Array(back.data)]).toEqual([...new Uint8Array(images.hostBack.data)]);
+
+    // 房主的手牌：對手猜得到識別碼也拿不到
+    guest.sendRaw({ type: 'images', ids: [images.fire.id, images.water.id] });
+    const refused = await guest.next('imagesMissing');
+    expect([...refused.ids].sort()).toEqual([images.fire.id, images.water.id].sort());
+    expect(guest.frames.map((f) => f.id)).toEqual([images.hostBack.id]);
+
+    // 房主把一張手牌丟到棄牌區，對手的牌桌出現它的識別碼，這時才拿得到
+    const hand = hostTable.view.players[0].zones.hand!;
+    const card = hand.kind === 'hand' ? hand.cards[0]! : null;
+    if (!card || card.hidden) throw new Error('房主看得到自己的手牌');
+    expect(
+      await host.act({
+        type: 'op',
+        op: { type: 'move', card: { id: card.id }, to: { zone: 'discard' } },
+      }),
+    ).toBeNull();
+    const update = await guest.table();
+    expect(JSON.stringify(update.view)).toContain(card.cardId);
+    guest.sendRaw({ type: 'images', ids: [card.cardId] });
+    const frame = await guest.frame(card.cardId);
+    const source = hostImages.find((i) => i.id === card.cardId)!;
+    expect([...new Uint8Array(frame.data)]).toEqual([...new Uint8Array(source.data)]);
+  });
+
+  it('還沒開局時誰的卡圖都拿不到', async () => {
+    const { host, guest } = await lobby();
+    expect(await host.act({ type: 'ready', ready: true })).toBeNull();
+    await host.uploadAll(hostImages);
+    guest.sendRaw({ type: 'images', ids: [images.hostBack.id, images.fire.id] });
+    expect((await guest.next('imagesMissing')).ids).toHaveLength(2);
+    expect(guest.frames).toEqual([]);
   });
 });
 
@@ -388,9 +533,13 @@ describe('斷線、重連、棄權、關房', () => {
     expect(table.view.log.at(-1)?.event.type).toBe('forfeit');
   }, 15_000);
 
-  it('雙方都離開超過時限就關房，資料一起刪除', async () => {
+  it('雙方都離開超過時限就關房，資料和卡圖一起刪除', async () => {
     const ticket = await createRoom();
     const host = await Client.connect(ticket);
+    expect(await host.act({ type: 'deck', deck: hostDeck })).toBeNull();
+    await host.upload(images.fire);
+    const before = await server.getWorker().getDurableObjectStorage('ROOMS', { name: ticket.code });
+    expect(await before.exec('SELECT id FROM images')).toHaveLength(1);
     host.close();
     await sleep(CLOSE_MS + 1500);
     expect((await server.fetch(`/api/rooms/${ticket.code}`)).status).toBe(404);
@@ -402,7 +551,9 @@ describe('斷線、重連、棄權、關房', () => {
     const ids = await server.getWorker().listDurableObjectIds('ROOMS');
     const sql = await server.getWorker().getDurableObjectStorage('ROOMS', { name: ticket.code });
     expect(
-      await sql.exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'room'"),
+      await sql.exec(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('room', 'images')",
+      ),
     ).toEqual([]);
     expect(Array.isArray(ids)).toBe(true);
   }, 15_000);

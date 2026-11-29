@@ -83,12 +83,15 @@ export interface HttpError {
 
 // ---- WebSocket：前端送給伺服器 ----
 
-/** 牌組裡的一種卡片，多帶標籤給伺服器檢查組牌規則。標籤和卡名一樣不會給對手。 */
+/**
+ * 牌組裡的一種卡片，多帶標籤給伺服器檢查組牌規則。標籤和卡名一樣不會給對手。
+ * 房間裡的 cardId 一律是卡圖識別碼（見 isImageId），伺服器才能核對上傳的卡圖。
+ */
 export interface RoomDeckEntry extends DeckEntry {
   tags: string[];
 }
 
-/** 選好的牌組。 */
+/** 選好的牌組。back 是自訂牌背的卡圖識別碼，null 表示用內建牌背。 */
 export interface RoomDeck {
   back: string | null;
   cards: RoomDeckEntry[];
@@ -122,7 +125,22 @@ export type RoomAction =
 
 export type ActionMessage = RoomAction & { id: number };
 
-export type ClientMessage = HelloMessage | ActionMessage;
+/** 一次最多要幾張卡圖。 */
+export const IMAGES_REQUEST_MAX = 100;
+
+/**
+ * 向伺服器要對手的卡圖。伺服器只給這位玩家已經看過正面的牌的卡圖（和對手的牌背），
+ * 每張用一則二進位訊息送來；給不了的列在 imagesMissing。
+ */
+export interface ImagesRequest {
+  type: 'images';
+  ids: string[];
+}
+
+/**
+ * 前端送給伺服器的文字訊息。另外，上傳卡圖用二進位訊息，一張一則，格式見 encodeImageFrame。
+ */
+export type ClientMessage = HelloMessage | ActionMessage | ImagesRequest;
 
 // ---- WebSocket：伺服器送給前端 ----
 
@@ -154,7 +172,15 @@ export interface SeatView {
   forfeitAt: number | null;
   deck: { total: number; ok: boolean } | null;
   ready: boolean;
+  /** 牌組用到的卡圖都已經傳到房間。 */
+  uploaded: boolean;
   rematch: boolean;
+}
+
+/** 自己的牌組用到的卡圖：總共幾張、房間還缺哪幾張。 */
+export interface UploadView {
+  total: number;
+  missing: string[];
 }
 
 export interface RoomView {
@@ -168,6 +194,8 @@ export interface RoomView {
   /** 這個房間的第幾局，從 1 開始。 */
   game: number;
   toss: TossView | null;
+  /** 自己的卡圖上傳狀況，只有自己看得到；還沒選牌組時是 null。 */
+  upload: UploadView | null;
   /** 伺服器送出這則訊息的時間，用來校正倒數。 */
   now: number;
 }
@@ -185,16 +213,89 @@ export type RoomErrorCode =
 export type ActionError = RoomErrorCode | OpErrorCode;
 
 /**
+ * 上傳卡圖失敗的原因：
+ * - bad-image：內容和卡圖識別碼對不上，或不是支援的格式。
+ * - too-large：這張卡圖太大，或這位玩家存在房間的卡圖太多。
+ * - not-needed：現在的牌組用不到這張卡圖，或已經不在選牌組的階段，例如上傳途中換了牌組。
+ * - unavailable：伺服器存不了，多半是今天的免費額度用完了。
+ */
+export type UploadError = 'bad-image' | 'too-large' | 'not-needed' | 'unavailable';
+
+/**
  * - welcome：hello 通過，告訴前端自己的座位。
  * - room：房間狀態有變。
  * - table：牌桌畫面。log 只包含第 logFrom 筆（從 0 起算）之後的紀錄，
  *   前端把自己手上的紀錄截到 logFrom 再接上；logFrom 是 0 表示整份重來。
  * - result：某個動作的處理結果，error 是 null 表示成功。
  * - notice：不是由某個動作直接造成的事，例如開局程序因為牌不夠而失敗。
+ * - uploadFailed：上傳的卡圖沒有存進房間；id 是 null 表示連卡圖識別碼都讀不出來。
+ *   存成功時不另外回覆，房間狀態裡的 upload.missing 會少掉那一張。
+ * - imagesMissing：要的卡圖裡給不了的那些，例如那張牌已經不給看了。
+ *
+ * 另外，伺服器用二進位訊息送卡圖，格式和上傳一樣。
  */
 export type ServerMessage =
   | { type: 'welcome'; seat: Seat }
   | { type: 'room'; room: RoomView }
   | { type: 'table'; view: PlayerView; logFrom: number }
   | { type: 'result'; id: number; error: ActionError | null }
-  | { type: 'notice'; code: 'setup-failed' };
+  | { type: 'notice'; code: 'setup-failed' }
+  | { type: 'uploadFailed'; id: string | null; error: UploadError }
+  | { type: 'imagesMissing'; ids: string[] };
+
+// ---- 卡圖 ----
+
+/** 卡圖識別碼：壓縮後卡圖檔案內容的 SHA-256，寫成 64 個小寫十六進位字元。 */
+export function isImageId(v: unknown): v is string {
+  return typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
+}
+
+/** 一張卡圖的大小上限（bytes）。匯入時已經縮成 600 px 寬的 WebP，通常一兩百 KB。 */
+export const IMAGE_MAX_BYTES = 4 * 1024 * 1024;
+
+/** 卡圖支援的格式。二進位訊息裡用在這個陣列的位置表示。 */
+export const IMAGE_TYPES = ['image/webp', 'image/jpeg', 'image/png'] as const;
+export type ImageType = (typeof IMAGE_TYPES)[number];
+
+export interface ImageFrame {
+  id: string;
+  type: ImageType;
+  data: ArrayBuffer;
+}
+
+const IMAGE_ID_BYTES = 64;
+const IMAGE_HEADER_BYTES = IMAGE_ID_BYTES + 1;
+
+/**
+ * 把一張卡圖包成 WebSocket 二進位訊息：前 64 bytes 是卡圖識別碼的 ASCII，
+ * 下一個 byte 是格式在 IMAGE_TYPES 的位置，後面是檔案內容。上傳和下載用同一種格式。
+ * 識別碼或格式不對時回傳 null。
+ */
+export function encodeImageFrame(
+  id: string,
+  type: string,
+  data: ArrayBuffer,
+): Uint8Array<ArrayBuffer> | null {
+  const typeIndex = IMAGE_TYPES.indexOf(type as ImageType);
+  if (!isImageId(id) || typeIndex < 0) return null;
+  const frame = new Uint8Array(IMAGE_HEADER_BYTES + data.byteLength);
+  for (let i = 0; i < IMAGE_ID_BYTES; i++) frame[i] = id.charCodeAt(i);
+  frame[IMAGE_ID_BYTES] = typeIndex;
+  frame.set(new Uint8Array(data), IMAGE_HEADER_BYTES);
+  return frame;
+}
+
+/** 讀出二進位訊息裡的卡圖識別碼，格式不對時回傳 null。內容太大時也讀得出來，方便回覆是哪一張。 */
+export function imageFrameId(buffer: ArrayBuffer): string | null {
+  if (buffer.byteLength < IMAGE_HEADER_BYTES) return null;
+  const id = String.fromCharCode(...new Uint8Array(buffer, 0, IMAGE_ID_BYTES));
+  return isImageId(id) ? id : null;
+}
+
+/** 拆開一則卡圖的二進位訊息；格式不對或內容是空的時回傳 null。不檢查內容和識別碼是否相符。 */
+export function decodeImageFrame(buffer: ArrayBuffer): ImageFrame | null {
+  const id = imageFrameId(buffer);
+  const type = IMAGE_TYPES[new Uint8Array(buffer)[IMAGE_ID_BYTES] ?? -1];
+  if (!id || !type || buffer.byteLength === IMAGE_HEADER_BYTES) return null;
+  return { id, type, data: buffer.slice(IMAGE_HEADER_BYTES) };
+}

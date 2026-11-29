@@ -1,22 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { seededRng, type RoomAction, type Seat } from '@playmat/table-core';
+import { seededRng, type RoomAction, type RoomDeck, type Seat } from '@playmat/table-core';
 import {
   act,
   closeDeadline,
   createRoom,
+  dropImages,
   forfeitDeadline,
+  imageProblem,
   joinRoom,
   markConnected,
   markDisconnected,
   nextDeadline,
+  requiredImages,
+  restoreRoom,
   roomViewFor,
   runDeadlines,
   seatOf,
+  storeImage,
   tableViewFor,
+  unusedImages,
   type RoomState,
   type RoomTiming,
 } from './room-state';
-import { guestDeck, hostDeck, profile, tinyDeck } from './test-fixtures';
+import { guestDeck, hostDeck, images, profile, tinyDeck } from './test-fixtures';
 
 const timing: RoomTiming = { forfeitMs: 3000, closeMs: 10000 };
 const T0 = 1_000_000;
@@ -43,11 +49,19 @@ function run(state: RoomState, steps: [Seat, RoomAction][], seed = 1, now = T0 +
   return current;
 }
 
-/** 雙方都選好牌組、按準備好了。 */
-function readied(state = joined()): RoomState {
-  return run(state, [
-    [0, { type: 'deck', deck: hostDeck }],
-    [1, { type: 'deck', deck: guestDeck }],
+/** 把這副牌組用到的卡圖都記成已經存進房間。 */
+function uploadAll(state: RoomState, seat: Seat, deck: RoomDeck): RoomState {
+  return requiredImages(deck).reduce((s, id) => storeImage(s, seat, id), state);
+}
+
+/** 雙方都選好牌組、傳完卡圖、按準備好了。 */
+function readied(state = joined(), decks: [RoomDeck, RoomDeck] = [hostDeck, guestDeck]) {
+  const chosen = run(state, [
+    [0, { type: 'deck', deck: decks[0] }],
+    [1, { type: 'deck', deck: decks[1] }],
+  ]);
+  const uploaded = uploadAll(uploadAll(chosen, 0, decks[0]), 1, decks[1]);
+  return run(uploaded, [
     [0, { type: 'ready', ready: true }],
     [1, { type: 'ready', ready: true }],
   ]);
@@ -125,7 +139,7 @@ describe('選牌組與準備', () => {
     expect(view.players[0].deck).toEqual({ total: 6, ok: true });
     expect(view.players[1]?.deck).toEqual({ total: 6, ok: false });
     const text = JSON.stringify(view);
-    expect(text).not.toContain('img-fire');
+    expect(text).not.toContain(images.fire.id);
     expect(text).not.toContain('火焰');
     expect(text).not.toContain('h0');
   });
@@ -135,6 +149,115 @@ describe('選牌組與準備', () => {
       ok: false,
       error: 'wrong-phase',
     });
+  });
+});
+
+describe('卡圖', () => {
+  function chosen() {
+    return run(joined(), [
+      [0, { type: 'deck', deck: hostDeck }],
+      [1, { type: 'deck', deck: guestDeck }],
+      [0, { type: 'ready', ready: true }],
+      [1, { type: 'ready', ready: true }],
+    ]);
+  }
+
+  it('測試用卡圖的識別碼是內容的 SHA-256', async () => {
+    for (const image of Object.values(images)) {
+      const digest = await crypto.subtle.digest('SHA-256', image.data);
+      const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+      expect(hex, image.label).toBe(image.id);
+    }
+  });
+
+  it('牌組用到的卡圖是每種卡片一張加上牌背', () => {
+    expect(requiredImages(hostDeck).sort()).toEqual(
+      [images.fire.id, images.water.id, images.hostBack.id].sort(),
+    );
+    expect(requiredImages(guestDeck)).toEqual([images.rock.id]);
+  });
+
+  it('雙方都準備好了，還要等卡圖都傳完才猜硬幣', () => {
+    const room = chosen();
+    expect(room.phase).toBe('lobby');
+    const host = uploadAll(room, 0, hostDeck);
+    expect(host.phase).toBe('lobby');
+    expect(storeImage(host, 1, images.rock.id).phase).toBe('toss');
+  });
+
+  it('自己看得到還缺哪幾張，對手只知道傳完了沒', () => {
+    const room = storeImage(chosen(), 0, images.fire.id);
+    const mine = roomViewFor(room, 0, timing, T0);
+    expect(mine.upload).toEqual({
+      total: 3,
+      missing: expect.arrayContaining([images.water.id, images.hostBack.id]),
+    });
+    expect(mine.upload?.missing).toHaveLength(2);
+    const theirs = roomViewFor(room, 1, timing, T0);
+    expect(theirs.players[0].uploaded).toBe(false);
+    expect(theirs.upload).toEqual({ total: 1, missing: [images.rock.id] });
+    const text = JSON.stringify(theirs);
+    for (const image of [images.fire, images.water, images.hostBack]) {
+      expect(text).not.toContain(image.id);
+    }
+    const done = uploadAll(room, 0, hostDeck);
+    expect(roomViewFor(done, 1, timing, T0).players[0].uploaded).toBe(true);
+  });
+
+  it('沒選牌組時沒有上傳狀況', () => {
+    expect(roomViewFor(joined(), 0, timing, T0).upload).toBeNull();
+    expect(roomViewFor(joined(), 0, timing, T0).players[0].uploaded).toBe(false);
+  });
+
+  it('只收現在的牌組用得到的卡圖，而且只在選牌組的階段', () => {
+    const room = chosen();
+    expect(imageProblem(room, 0, images.fire.id)).toBeNull();
+    expect(imageProblem(room, 0, images.rock.id)).toBe('not-needed');
+    expect(imageProblem(joined(), 0, images.fire.id)).toBe('not-needed');
+    expect(imageProblem(readied(), 0, images.fire.id)).toBe('not-needed');
+  });
+
+  it('同一張卡圖存兩次只記一次', () => {
+    const once = storeImage(chosen(), 0, images.fire.id);
+    expect(storeImage(once, 0, images.fire.id)).toBe(once);
+  });
+
+  it('換了牌組之後，舊牌組的卡圖算用不到，可以刪掉', () => {
+    const room = run(uploadAll(chosen(), 0, hostDeck), [[0, { type: 'deck', deck: guestDeck }]]);
+    expect(unusedImages(room, 0).sort()).toEqual(
+      [images.fire.id, images.water.id, images.hostBack.id].sort(),
+    );
+    const dropped = dropImages(room, 0, unusedImages(room, 0));
+    expect(dropped.seats[0].images).toEqual([]);
+    expect(roomViewFor(dropped, 0, timing, T0).upload).toEqual({
+      total: 1,
+      missing: [images.rock.id],
+    });
+  });
+
+  it('再來一局沒換牌組，雙方準備好了就直接猜硬幣，不必重傳', () => {
+    const tossed = run(readied(), [[1, { type: 'callCoin', call: 'heads' }]]);
+    const started = run(tossed, [[tossed.toss!.winner, { type: 'chooseFirst', first: true }]], 2);
+    const lobby = run(started, [
+      [0, { type: 'op', op: { type: 'concede' } }],
+      [0, { type: 'rematch' }],
+      [1, { type: 'rematch' }],
+    ]);
+    expect(lobby.phase).toBe('lobby');
+    const again = run(lobby, [
+      [0, { type: 'ready', ready: true }],
+      [1, { type: 'ready', ready: true }],
+    ]);
+    expect(again.phase).toBe('toss');
+  });
+
+  it('舊版存的房間沒有卡圖清單，讀回來時補上', () => {
+    const old = joined();
+    const raw = JSON.parse(JSON.stringify(old)) as RoomState;
+    for (const seat of raw.seats) delete (seat as Partial<RoomState['seats'][0]>).images;
+    const restored = restoreRoom(raw);
+    expect(restored.seats[0].images).toEqual([]);
+    expect(restored.seats[1]?.images).toEqual([]);
   });
 });
 
@@ -174,11 +297,7 @@ describe('擲硬幣與先後攻', () => {
   });
 
   it('牌不夠執行開局程序時回到選牌組的階段', () => {
-    const room = run(joined(), [
-      [0, { type: 'deck', deck: tinyDeck }],
-      [1, { type: 'deck', deck: guestDeck }],
-      [0, { type: 'ready', ready: true }],
-      [1, { type: 'ready', ready: true }],
+    const room = run(readied(joined(), [tinyDeck, guestDeck]), [
       [1, { type: 'callCoin', call: 'heads' }],
     ]);
     const outcome = act(

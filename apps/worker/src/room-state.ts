@@ -25,6 +25,8 @@ import {
   type TableProfile,
   type TableState,
   type TossView,
+  type UploadError,
+  type UploadView,
 } from '@playmat/table-core';
 
 /** 斷線多久判棄權、雙方都離開多久關房。 */
@@ -47,6 +49,8 @@ export interface SeatState {
   rematch: boolean;
   /** 最後一條連線斷掉的時間；連線中是 null。剛建房或剛加入、還沒連上時也算斷線。 */
   leftAt: number | null;
+  /** 這位玩家已經存在房間的卡圖識別碼。卡圖本身另外存，關房時一起刪除。 */
+  images: string[];
 }
 
 export interface RoomState {
@@ -67,7 +71,13 @@ export interface RoomState {
 const other = (seat: Seat): Seat => (seat === 0 ? 1 : 0);
 
 function newSeat(name: string, tokenHash: string, now: number): SeatState {
-  return { name, tokenHash, deck: null, ready: false, rematch: false, leftAt: now };
+  return { name, tokenHash, deck: null, ready: false, rematch: false, leftAt: now, images: [] };
+}
+
+/** 從 SQLite 讀回來的房間。舊版存的資料沒有 images，補上空的。 */
+export function restoreRoom(data: RoomState): RoomState {
+  const seats = data.seats.map((s) => (s ? { ...s, images: s.images ?? [] } : s));
+  return { ...data, seats: seats as RoomState['seats'] };
 }
 
 export function createRoom(input: {
@@ -179,6 +189,64 @@ export function runDeadlines(state: RoomState, now: number, timing: RoomTiming):
   return { closed: false, state: current, forfeited };
 }
 
+// ---- 卡圖 ----
+
+/** 牌組用到的卡圖識別碼：每種卡片一張，加上自訂牌背。 */
+export function requiredImages(deck: RoomDeck): string[] {
+  const ids = new Set(deck.cards.map((c) => c.cardId));
+  if (deck.back) ids.add(deck.back);
+  return [...ids];
+}
+
+/** 這位玩家的牌組還有哪些卡圖沒傳到房間；沒選牌組時是空的。 */
+export function missingImages(seat: SeatState): string[] {
+  if (!seat.deck) return [];
+  const stored = new Set(seat.images);
+  return requiredImages(seat.deck).filter((id) => !stored.has(id));
+}
+
+/** 選了牌組，而且牌組用到的卡圖都在房間裡。 */
+export function isUploaded(seat: SeatState | null): boolean {
+  return !!seat?.deck && missingImages(seat).length === 0;
+}
+
+/** 雙方都準備好、卡圖也都傳完了，就進入猜硬幣。 */
+function tossIfReady(state: RoomState): RoomState {
+  const [a, b] = state.seats;
+  const go = state.phase === 'lobby' && a.ready && !!b?.ready && isUploaded(a) && isUploaded(b);
+  return go ? { ...state, phase: 'toss' } : state;
+}
+
+/** 能不能收下這張卡圖：只在選牌組的階段，收現在的牌組用得到的卡圖。 */
+export function imageProblem(state: RoomState, seat: Seat, id: string): UploadError | null {
+  const me = state.seats[seat];
+  if (state.phase !== 'lobby' || !me?.deck) return 'not-needed';
+  return requiredImages(me.deck).includes(id) ? null : 'not-needed';
+}
+
+/** 記下這張卡圖已經存進房間；雙方都準備好、卡圖都齊了就進入猜硬幣。 */
+export function storeImage(state: RoomState, seat: Seat, id: string): RoomState {
+  const me = state.seats[seat];
+  if (!me || me.images.includes(id)) return state;
+  return tossIfReady(updateSeat(state, seat, { images: [...me.images, id] }));
+}
+
+/** 現在的牌組用不到的卡圖。房間存不下時先刪掉這些。 */
+export function unusedImages(state: RoomState, seat: Seat): string[] {
+  const me = state.seats[seat];
+  if (!me) return [];
+  const needed = new Set(me.deck ? requiredImages(me.deck) : []);
+  return me.images.filter((id) => !needed.has(id));
+}
+
+/** 記下這些卡圖已經從房間刪掉。 */
+export function dropImages(state: RoomState, seat: Seat, ids: readonly string[]): RoomState {
+  const me = state.seats[seat];
+  if (!me || ids.length === 0) return state;
+  const drop = new Set(ids);
+  return updateSeat(state, seat, { images: me.images.filter((id) => !drop.has(id)) });
+}
+
 // ---- 房間裡的動作 ----
 
 export type ActOutcome =
@@ -256,9 +324,7 @@ export function act(
     case 'ready': {
       if (state.phase !== 'lobby') return { ok: false, error: 'wrong-phase' };
       if (action.ready && !me.deck) return { ok: false, error: 'no-deck' };
-      const next = updateSeat(state, seat, { ready: action.ready });
-      const both = next.seats[0].ready && next.seats[1]?.ready === true;
-      return { ok: true, state: both ? { ...next, phase: 'toss' } : next };
+      return { ok: true, state: tossIfReady(updateSeat(state, seat, { ready: action.ready })) };
     }
 
     case 'callCoin': {
@@ -311,11 +377,20 @@ function seatView(state: RoomState, seat: Seat, timing: RoomTiming): SeatView | 
     forfeitAt: forfeitDeadline(state, seat, timing),
     deck: check ? { total: check.total, ok: check.ok } : null,
     ready: s.ready,
+    uploaded: isUploaded(s),
     rematch: s.rematch,
   };
 }
 
-/** 房間狀態給某位玩家看的樣子：對手的牌組只給總張數和是否符合規則。 */
+function uploadView(seat: SeatState): UploadView | null {
+  if (!seat.deck) return null;
+  return { total: requiredImages(seat.deck).length, missing: missingImages(seat) };
+}
+
+/**
+ * 房間狀態給某位玩家看的樣子：對手的牌組只給總張數和是否符合規則，
+ * 卡圖只說傳完了沒，不說有幾張。
+ */
 export function roomViewFor(
   state: RoomState,
   seat: Seat,
@@ -331,6 +406,7 @@ export function roomViewFor(
     score: [...state.score],
     game: state.game,
     toss: state.toss ? { ...state.toss } : null,
+    upload: uploadView(state.seats[seat]!),
     now,
   };
 }

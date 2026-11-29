@@ -6,7 +6,10 @@ import {
   parseOperation,
   parseProfile,
 } from './parse';
-import { hostDeck, profile } from './test-fixtures';
+import { hostDeck, images, profile } from './test-fixtures';
+
+const A = images.fire.id;
+const B = images.water.id;
 
 const msg = (data: unknown) => parseClientMessage(JSON.stringify(data));
 
@@ -139,7 +142,7 @@ describe('WebSocket 訊息', () => {
   });
 
   it('牌組的標籤可以省略，總張數要在範圍內', () => {
-    const noTags = { back: null, cards: [{ cardId: 'a', name: '甲', count: 2 }] };
+    const noTags = { back: null, cards: [{ cardId: A, name: '甲', count: 2 }] };
     expect(msg({ type: 'deck', id: 1, deck: noTags })).toMatchObject({
       ok: true,
       message: { deck: { cards: [{ tags: [] }] } },
@@ -149,11 +152,27 @@ describe('WebSocket 訊息', () => {
     const huge = {
       back: null,
       cards: [
-        { cardId: 'a', name: '甲', count: 999 },
-        { cardId: 'b', name: '乙', count: 999 },
+        { cardId: A, name: '甲', count: 999 },
+        { cardId: B, name: '乙', count: 999 },
       ],
     };
     expect(msg({ type: 'deck', id: 1, deck: huge })).toEqual({ ok: false, id: 1 });
+  });
+
+  it('牌組的卡片和牌背都要用卡圖識別碼', () => {
+    const named = { back: null, cards: [{ cardId: 'img-fire', name: '甲', count: 2 }] };
+    expect(msg({ type: 'deck', id: 1, deck: named })).toEqual({ ok: false, id: 1 });
+    const badBack = { back: 'back', cards: [{ cardId: A, name: '甲', count: 2 }] };
+    expect(msg({ type: 'deck', id: 2, deck: badBack })).toEqual({ ok: false, id: 2 });
+  });
+
+  it('要卡圖：一次最多 100 張，每張都要是卡圖識別碼', () => {
+    expect(msg({ type: 'images', ids: [A, B] })).toEqual({
+      ok: true,
+      message: { type: 'images', ids: [A, B] },
+    });
+    expect(msg({ type: 'images', ids: ['x'] })).toEqual({ ok: false, id: null });
+    expect(msg({ type: 'images', ids: Array(101).fill(A) })).toEqual({ ok: false, id: null });
   });
 
   it('格式不對時盡量帶回 id', () => {
