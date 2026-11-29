@@ -4,12 +4,13 @@ import {
   ROOM_CODE_LENGTH,
   cryptoRng,
   normalizeRoomCode,
+  parseProfile,
   type HttpError,
   type HttpErrorCode,
   type RoomInfo,
   type RoomTicket,
 } from '@playmat/table-core';
-import { BODY_MAX_BYTES, parseName, parseProfile } from './parse';
+import { BODY_MAX_BYTES, parseName } from './parse';
 
 /**
  * Worker 只負責分派：健康檢查自己回，房間相關的請求轉給代碼對應的 Durable Object。

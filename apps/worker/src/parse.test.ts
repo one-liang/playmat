@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  MESSAGE_MAX_LENGTH,
-  parseClientMessage,
-  parseName,
-  parseOperation,
-  parseProfile,
-} from './parse';
-import { hostDeck, images, profile } from './test-fixtures';
+import { MESSAGE_MAX_LENGTH, parseClientMessage, parseName, parseOperation } from './parse';
+import { hostDeck, images } from './test-fixtures';
 
 const A = images.fire.id;
 const B = images.water.id;
@@ -30,44 +24,6 @@ describe('暱稱', () => {
     expect(parseName('小\n安')).toBeNull();
     expect(parseName(42)).toBeNull();
     expect(parseName(null)).toBeNull();
-  });
-});
-
-describe('牌桌設定檔', () => {
-  it('接受合格的設定檔，丟掉多餘的欄位', () => {
-    const parsed = parseProfile({ ...profile, extra: 'x' });
-    expect(parsed).toEqual(profile);
-    expect(parsed).not.toHaveProperty('extra');
-  });
-
-  it('版面不合格時拒絕', () => {
-    const noDeck = { ...profile, layout: { ...profile.layout, deckZoneId: 'nope' } };
-    expect(parseProfile(noDeck)).toBeNull();
-    const outOfGrid = {
-      ...profile,
-      layout: {
-        ...profile.layout,
-        zones: profile.layout.zones.map((z) =>
-          z.id === 'hand' ? { ...z, rect: { ...z.rect, w: 99 } } : z,
-        ),
-      },
-    };
-    expect(parseProfile(outOfGrid)).toBeNull();
-  });
-
-  it('開局程序發牌到不存在的區域時拒絕', () => {
-    const bad = {
-      ...profile,
-      setup: [{ kind: 'deal', count: 1, zoneId: 'nowhere', face: 'none' }],
-    };
-    expect(parseProfile(bad)).toBeNull();
-  });
-
-  it('型別或範圍不對時拒絕', () => {
-    expect(parseProfile(null)).toBeNull();
-    expect(parseProfile({ ...profile, name: '' })).toBeNull();
-    expect(parseProfile({ ...profile, setup: [{ kind: 'draw', count: 0 }] })).toBeNull();
-    expect(parseProfile({ ...profile, deckRules: { size: 'six' } })).toBeNull();
   });
 });
 
