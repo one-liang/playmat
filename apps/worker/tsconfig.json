@@ -4,5 +4,7 @@
     "lib": ["ES2023"],
     "types": []
   },
-  "include": ["src", "worker-configuration.d.ts"]
+  "include": ["src", "worker-configuration.d.ts"],
+  // 整合測試在 Node 執行，型別環境不同，用 tsconfig.integration.json 檢查
+  "exclude": ["src/**/*.integration.test.ts"]
 }
