@@ -17,6 +17,7 @@ export const zhTW = {
     crashBody: '重新整理通常就會恢復。收藏存在這個瀏覽器裡，不會因為這樣不見。',
     reload: '重新整理',
     pageTitle: '{page}｜playmat',
+    pageLoading: '正在讀取這一頁…',
   },
 
   ui: {

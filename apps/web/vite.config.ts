@@ -11,6 +11,16 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), pwa()],
   // shadcn 元件用 @/ 指到 src
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  build: {
+    rolldownOptions: {
+      output: {
+        // React 另外放一個檔案：發佈新版多半只改自己的程式，這個檔案的雜湊不變，瀏覽器可以繼續用快取
+        codeSplitting: {
+          groups: [{ name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ }],
+        },
+      },
+    },
+  },
   server: { proxy: api },
   preview: { proxy: api },
   test: {
