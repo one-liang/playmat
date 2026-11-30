@@ -122,6 +122,37 @@ describe('單人牌桌', () => {
     expect(within(discard).getByRole('button', { name: '火焰，棄牌區' })).toBeInTheDocument();
   });
 
+  it('牌桌畫面的標題；擲硬幣的結果關掉後焦點回到擲硬幣按鈕', async () => {
+    const user = userEvent.setup();
+    renderPage(await seed());
+    await startGame(user);
+    expect(screen.getByRole('heading', { level: 1, name: '單人牌桌' })).toBeInTheDocument();
+
+    const coin = screen.getByRole('button', { name: '擲硬幣' });
+    await user.click(coin);
+    const badge = (await screen.findByText(/^(正面|反面)$/)).closest<HTMLElement>(
+      '[role="status"]',
+    )!;
+    await user.click(within(badge).getByRole('button', { name: '關閉' }));
+    expect(screen.queryByText(/^(正面|反面)$/)).not.toBeInTheDocument();
+    expect(coin).toHaveFocus();
+  });
+
+  it('搜尋牌庫：按看完了面板消失，焦點回到牌庫的選單按鈕', async () => {
+    const user = userEvent.setup();
+    renderPage(await seed());
+    await startGame(user);
+
+    const deckMenu = within(areaOf('阿哲')).getByRole('button', { name: '阿哲的牌庫操作' });
+    await user.click(deckMenu);
+    await user.click(screen.getByRole('menuitem', { name: '搜尋整疊' }));
+    const look = await screen.findByRole('region', { name: /^阿哲搜尋牌庫/ });
+
+    await user.click(within(look).getByRole('button', { name: '看完了' }));
+    expect(screen.queryByRole('region', { name: /^阿哲搜尋牌庫/ })).not.toBeInTheDocument();
+    expect(deckMenu).toHaveFocus();
+  });
+
   it('認輸後顯示結果，再來一局用同樣的牌組重新開局', async () => {
     const user = userEvent.setup();
     renderPage(await seed());

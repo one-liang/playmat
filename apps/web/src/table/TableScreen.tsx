@@ -768,7 +768,8 @@ export function TableScreen({
             <a href="#/" className={styles.brand}>
               {zhTW.app.name}
             </a>
-            <span className={styles.mode}>{modeLabel}</span>
+            {/* 牌桌畫面的標題：單人牌桌，或房間代碼和第幾局 */}
+            <h1 className={styles.mode}>{modeLabel}</h1>
           </div>
           <span className={styles.turn}>{fill(s.turn, { n: session.turn.number })}</span>
           <div className={styles.tools}>
@@ -788,6 +789,7 @@ export function TableScreen({
               size="sm"
               variant="ghost"
               icon={<Coins size={16} />}
+              data-roll="coin"
               onClick={() => tableAction('coin')}
               disabled={gameOver}
             >
@@ -797,6 +799,7 @@ export function TableScreen({
               size="sm"
               variant="ghost"
               icon={<Dices size={16} />}
+              data-roll="die"
               onClick={(e) => openDieMenu(below(e.currentTarget))}
               disabled={gameOver}
             >
@@ -1145,7 +1148,11 @@ function useCardFocusFollow(rootRef: RefObject<HTMLElement | null>) {
         last.current = {
           el: card,
           id: card.dataset.cardId,
-          fallback: zone?.querySelector<HTMLElement>('button[aria-haspopup="menu"]') ?? null,
+          // 查看牌庫面板裡的牌沒有區域選單，改用面板上的「停止查看」
+          fallback:
+            zone?.querySelector<HTMLElement>(
+              'button[aria-haspopup="menu"], [data-card-fallback]',
+            ) ?? null,
         };
       } else if (!el?.closest('[role="menu"], [role="dialog"], [role="alertdialog"], dialog')) {
         // 焦點到了牌以外、也不是從牌打開的選單或對話框，就不用再跟著

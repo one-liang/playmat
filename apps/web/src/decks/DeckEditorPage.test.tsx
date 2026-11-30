@@ -91,6 +91,21 @@ describe('組牌器', () => {
     ).toBeInTheDocument();
   });
 
+  it('加減卡片後朗讀新的張數', async () => {
+    const user = userEvent.setup();
+    const { dbName, deckId } = await seed();
+    renderWith(dbName, <DeckEditorPage deckId={deckId} profiles={profiles} />);
+    const status = () => screen.getByText(/：\d+ 張$/, { selector: '[role="status"]' });
+
+    const addFire = await screen.findByRole('button', { name: '加一張「火焰」' });
+    await user.click(addFire);
+    expect(status()).toHaveTextContent('火焰：1 張');
+    await user.click(addFire);
+    expect(status()).toHaveTextContent('火焰：2 張');
+    await user.click(within(panel()).getByRole('button', { name: '拿掉一張「火焰」' }));
+    expect(status()).toHaveTextContent('火焰：1 張');
+  });
+
   it('依選定的設定檔即時提醒組牌規則，不符合也照樣存檔', async () => {
     const user = userEvent.setup();
     const { dbName, deckId } = await seed();

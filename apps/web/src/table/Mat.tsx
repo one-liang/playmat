@@ -93,6 +93,7 @@ function MatZone({ seat, placed, mat }: { seat: Seat; placed: PlacedZone; mat: M
         <button
           type="button"
           className={styles.zoneButton}
+          data-zone-menu={`${seat}:${def.id}`}
           aria-haspopup="menu"
           aria-label={fill(s.zoneMenu, { name: ownerName, zone: def.name })}
           onClick={(e) => {

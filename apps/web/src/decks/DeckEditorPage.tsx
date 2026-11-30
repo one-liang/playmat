@@ -90,6 +90,8 @@ function DeckEditor({ deck, profiles }: { deck: DeckRecord; profiles: readonly T
   const [pickedTags, setPickedTags] = useState<string[]>([]);
   const [zoomId, setZoomId] = useState<string | null>(null);
   const [pane, setPane] = useState<'cards' | 'deck'>('cards');
+  // 加減卡片後朗讀新的張數；卡片上的數字徽章是給眼睛看的
+  const [announce, setAnnounce] = useState('');
   const deferredQuery = useDeferredValue(query);
 
   const cardsById = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards]);
@@ -118,14 +120,19 @@ function DeckEditor({ deck, profiles }: { deck: DeckRecord; profiles: readonly T
       const next = { ...current, cards: withCount(current.cards, cardId, now + delta) };
       deckRef.current = next;
       void saveDeck(next);
+      const name = cardsById.get(cardId)?.name;
+      if (name) setAnnounce(fill(s.cardCount, { name, n: Math.max(0, now + delta) }));
     },
-    [saveDeck],
+    [saveDeck, cardsById],
   );
   const add = useCallback((cardId: string) => adjust(cardId, 1), [adjust]);
   const remove = useCallback((cardId: string) => adjust(cardId, -1), [adjust]);
 
   return (
     <main className={styles.page}>
+      <p className="visually-hidden" role="status">
+        {announce}
+      </p>
       <header className={styles.header}>
         <a className={styles.backLink} href="#/decks">
           <ArrowLeft size={16} aria-hidden />
