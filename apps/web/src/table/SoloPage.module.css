@@ -87,6 +87,11 @@
   justify-content: flex-end;
 }
 
+.status {
+  padding: var(--space-6) 0;
+  color: var(--text-muted);
+}
+
 .empty {
   display: flex;
   flex-direction: column;

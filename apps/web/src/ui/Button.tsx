@@ -1,4 +1,4 @@
-import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react';
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { Button as ShadcnButton } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { zhTW } from '../strings/zh-TW';
@@ -23,6 +23,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: keyof typeof SIZE;
   icon?: ReactNode;
   loading?: boolean;
+  ref?: Ref<HTMLButtonElement>;
 }
 
 export function Button({
@@ -34,16 +35,21 @@ export function Button({
   className,
   children,
   type = 'button',
+  onClick,
   ...rest
 }: ButtonProps) {
+  // 處理中不用 disabled：停用會讓按鈕失去焦點，鍵盤使用者會被丟回頁首。改用 aria-disabled 並擋掉點擊
+  const busy = loading && !disabled;
   return (
     <ShadcnButton
       type={type}
       variant={VARIANT[variant]}
       size={SIZE[size]}
       className={className}
-      disabled={disabled || loading}
+      disabled={disabled}
+      aria-disabled={busy || undefined}
       aria-busy={loading || undefined}
+      onClick={busy ? (e) => e.preventDefault() : onClick}
       {...rest}
     >
       {loading ? (

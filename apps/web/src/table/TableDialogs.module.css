@@ -36,8 +36,10 @@
   cursor: pointer;
 }
 
+/* 選中的顏色：外框變亮、字變粗，前面多一個勾，不只靠框線顏色 */
 .color:has(:checked) {
   border-color: var(--text);
+  font-weight: 600;
 }
 
 .color:has(:focus-visible) {
@@ -52,9 +54,12 @@
 }
 
 .swatch {
-  width: 12px;
-  height: 12px;
+  display: grid;
+  width: 16px;
+  height: 16px;
+  place-items: center;
   border-radius: 50%;
+  color: var(--on-accent);
 }
 
 /* 快捷鍵對照表 */
@@ -68,6 +73,10 @@
   margin-bottom: var(--space-2);
   color: var(--text-muted);
   font-size: var(--text-sm);
+}
+
+.note + .shortcutHead {
+  margin-top: var(--space-5);
 }
 
 .keys {

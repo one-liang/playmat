@@ -17,11 +17,22 @@ export interface CardImageProps {
 export function CardImage({ imageId, alt, lazy = false, className, fallback }: CardImageProps) {
   const ref = useRef<HTMLDivElement>(null);
   const visible = useNearViewport(ref, lazy);
-  const url = useCardImage(imageId, visible);
+  const loaded = useCardImage(imageId, visible);
+  // 圖檔壞掉、瀏覽器解不開時，當成讀不到
+  const [broken, setBroken] = useState<string | null>(null);
+  const url = loaded && loaded === broken ? null : loaded;
   if (url === null && fallback !== undefined) return <>{fallback}</>;
   return (
     <div ref={ref} className={[styles.frame, className].filter(Boolean).join(' ')}>
-      {url && <img src={url} alt={alt} className={styles.image} draggable={false} />}
+      {url && (
+        <img
+          src={url}
+          alt={alt}
+          className={styles.image}
+          draggable={false}
+          onError={() => setBroken(url)}
+        />
+      )}
     </div>
   );
 }

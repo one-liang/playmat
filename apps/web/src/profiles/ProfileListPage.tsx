@@ -122,7 +122,11 @@ export function ProfileListPage() {
           />
         </header>
 
-        {status === 'loading' && <p className={styles.status}>{zhTW.collection.loading}</p>}
+        {status === 'loading' && (
+          <p className={styles.status} role="status">
+            {zhTW.collection.loading}
+          </p>
+        )}
         {status === 'error' && (
           <p className={styles.status} role="alert">
             {zhTW.collection.loadFailed}

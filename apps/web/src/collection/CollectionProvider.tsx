@@ -15,7 +15,12 @@ import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
 import { downloadBlob } from '../ui/download';
 import { useToast } from '../ui/toast-context';
-import { CollectionContext, type CollectionValue, type ImportProgress } from './collection-context';
+import {
+  CollectionContext,
+  type CollectionValue,
+  type ImportOptions,
+  type ImportProgress,
+} from './collection-context';
 import { importFiles as runImport, type ImportSummary } from './import';
 import { createDefaultProcessor, defaultConcurrency } from './processor';
 import { CollectionStore, requestPersistentStorage } from './store';
@@ -148,7 +153,7 @@ export function CollectionProvider({
   );
 
   const importFiles = useCallback(
-    async (files: File[]) => {
+    async (files: File[], options: ImportOptions = {}) => {
       const store = storeRef.current;
       if (!store || abortRef.current || backupRef.current) return null;
       const controller = new AbortController();
@@ -187,7 +192,7 @@ export function CollectionProvider({
         });
         if (timer) clearTimeout(timer);
         if (!controller.signal.aborted || storeRef.current === store) flush();
-        announce(summary);
+        if (!options.quiet) announce(summary);
         return summary;
       } finally {
         abortRef.current = null;
@@ -199,94 +204,139 @@ export function CollectionProvider({
 
   const stopImport = useCallback(() => abortRef.current?.abort(), []);
 
-  const updateCard = useCallback(async (id: string, patch: CardPatch) => {
-    if (!storeRef.current) throw new Error('收藏還沒準備好');
-    const next = await storeRef.current.updateCard(id, patch);
-    setCards((list) => list.map((c) => (c.id === id ? next : c)));
-    return next;
-  }, []);
+  /** 寫進資料庫失敗時提示（畫面可能已經先更新了），再把錯誤往外丟。 */
+  const guard = useCallback(
+    async <T,>(work: Promise<T>): Promise<T> => {
+      try {
+        return await work;
+      } catch (error) {
+        const quota = error instanceof DOMException && error.name === 'QuotaExceededError';
+        toast({ message: quota ? s.saveQuota : s.saveFailed, tone: 'error', duration: 8000 });
+        throw error;
+      }
+    },
+    [toast],
+  );
 
-  const deleteCard = useCallback(async (id: string) => {
-    if (!storeRef.current) throw new Error('收藏還沒準備好');
-    const result = await storeRef.current.deleteCard(id);
-    setCards((list) => list.filter((c) => c.id !== id));
-    if (result && result.decks.length > 0) {
-      const changed = new Map(result.decks.map((d) => [d.id, d]));
-      setDecks((list) => list.map((d) => changed.get(d.id) ?? d));
-    }
-  }, []);
+  const updateCard = useCallback(
+    async (id: string, patch: CardPatch) => {
+      if (!storeRef.current) throw new Error('收藏還沒準備好');
+      const next = await guard(storeRef.current.updateCard(id, patch));
+      setCards((list) => list.map((c) => (c.id === id ? next : c)));
+      return next;
+    },
+    [guard],
+  );
+
+  const deleteCard = useCallback(
+    async (id: string) => {
+      if (!storeRef.current) throw new Error('收藏還沒準備好');
+      const result = await guard(storeRef.current.deleteCard(id));
+      setCards((list) => list.filter((c) => c.id !== id));
+      if (result && result.decks.length > 0) {
+        const changed = new Map(result.decks.map((d) => [d.id, d]));
+        setDecks((list) => list.map((d) => changed.get(d.id) ?? d));
+      }
+    },
+    [guard],
+  );
 
   const requireStore = () => {
     if (!storeRef.current) throw new Error('收藏還沒準備好');
     return storeRef.current;
   };
 
-  const createDeck = useCallback(async (init: Pick<DeckRecord, 'name' | 'profileId'>) => {
-    const now = Date.now();
-    const deck = await requireStore().putDeck({
-      id: crypto.randomUUID(),
-      back: null,
-      cards: [],
-      createdAt: now,
-      updatedAt: now,
-      ...init,
-    });
-    setDecks((list) => [...list, deck]);
-    return deck;
-  }, []);
+  const createDeck = useCallback(
+    async (init: Pick<DeckRecord, 'name' | 'profileId'>) => {
+      const now = Date.now();
+      const deck = await guard(
+        requireStore().putDeck({
+          id: crypto.randomUUID(),
+          back: null,
+          cards: [],
+          createdAt: now,
+          updatedAt: now,
+          ...init,
+        }),
+      );
+      setDecks((list) => [...list, deck]);
+      return deck;
+    },
+    [guard],
+  );
 
-  const saveDeck = useCallback(async (deck: DeckRecord) => {
-    // 先更新畫面，連續點加減張數時每次都用最新的牌組
-    setDecks((list) => list.map((d) => (d.id === deck.id ? deck : d)));
-    return requireStore().putDeck(deck);
-  }, []);
+  const saveDeck = useCallback(
+    async (deck: DeckRecord) => {
+      // 先更新畫面，連續點加減張數時每次都用最新的牌組
+      setDecks((list) => list.map((d) => (d.id === deck.id ? deck : d)));
+      return guard(requireStore().putDeck(deck));
+    },
+    [guard],
+  );
 
-  const deleteDeck = useCallback(async (id: string) => {
-    await requireStore().deleteDeck(id);
-    setDecks((list) => list.filter((d) => d.id !== id));
-  }, []);
+  const deleteDeck = useCallback(
+    async (id: string) => {
+      await guard(requireStore().deleteDeck(id));
+      setDecks((list) => list.filter((d) => d.id !== id));
+    },
+    [guard],
+  );
 
-  const setDeckBack = useCallback(async (id: string, file: File | null) => {
-    const store = requireStore();
-    let image = null;
-    if (file) {
-      processorRef.current ??= createProcessorRef.current();
-      image = await processorRef.current.process(file);
-    }
-    const next = await store.setDeckBack(id, image);
-    setDecks((list) => list.map((d) => (d.id === id ? next : d)));
-    return next;
-  }, []);
+  const setDeckBack = useCallback(
+    async (id: string, file: File | null) => {
+      const store = requireStore();
+      let image = null;
+      if (file) {
+        processorRef.current ??= createProcessorRef.current();
+        image = await processorRef.current.process(file);
+      }
+      const next = await guard(store.setDeckBack(id, image));
+      setDecks((list) => list.map((d) => (d.id === id ? next : d)));
+      return next;
+    },
+    [guard],
+  );
 
-  const createProfile = useCallback(async (from: TableProfile, name: string) => {
-    const now = Date.now();
-    const copy = JSON.parse(JSON.stringify(from)) as TableProfile;
-    const profile = await requireStore().putProfile({
-      id: crypto.randomUUID(),
-      name,
-      layout: copy.layout,
-      deckRules: copy.deckRules,
-      setup: copy.setup,
-      createdAt: now,
-      updatedAt: now,
-    });
-    setProfiles((list) => [...list, profile]);
-    return profile;
-  }, []);
+  const createProfile = useCallback(
+    async (from: TableProfile, name: string) => {
+      const now = Date.now();
+      const copy = JSON.parse(JSON.stringify(from)) as TableProfile;
+      const profile = await guard(
+        requireStore().putProfile({
+          id: crypto.randomUUID(),
+          name,
+          layout: copy.layout,
+          deckRules: copy.deckRules,
+          setup: copy.setup,
+          createdAt: now,
+          updatedAt: now,
+        }),
+      );
+      setProfiles((list) => [...list, profile]);
+      return profile;
+    },
+    [guard],
+  );
 
-  const saveProfile = useCallback(async (profile: ProfileRecord) => {
-    setProfiles((list) => list.map((p) => (p.id === profile.id ? profile : p)));
-    return requireStore().putProfile(profile);
-  }, []);
+  const saveProfile = useCallback(
+    async (profile: ProfileRecord) => {
+      setProfiles((list) => list.map((p) => (p.id === profile.id ? profile : p)));
+      return guard(requireStore().putProfile(profile));
+    },
+    [guard],
+  );
 
-  const deleteProfile = useCallback(async (id: string) => {
-    const changed = await requireStore().deleteProfile(id, BASIC_PROFILE.id);
-    setProfiles((list) => list.filter((p) => p.id !== id));
-    if (changed.length > 0) {
-      const byId = new Map(changed.map((d) => [d.id, d]));
-      setDecks((list) => list.map((d) => byId.get(d.id) ?? d));
-    }
-  }, []);
+  const deleteProfile = useCallback(
+    async (id: string) => {
+      const changed = await guard(requireStore().deleteProfile(id, BASIC_PROFILE.id));
+      setProfiles((list) => list.filter((p) => p.id !== id));
+      if (changed.length > 0) {
+        const byId = new Map(changed.map((d) => [d.id, d]));
+        setDecks((list) => list.map((d) => byId.get(d.id) ?? d));
+      }
+    },
+    [guard],
+  );
 
   const loadImage = useCallback(async (imageId: string) => {
     if (urls.current.has(imageId)) return urls.current.get(imageId) ?? null;

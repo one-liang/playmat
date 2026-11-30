@@ -112,7 +112,11 @@ export function SimulatePage({ deckId, createRunner = createDefaultRunner }: Sim
           <h1 className={styles.title}>{s.title}</h1>
           <p className={styles.intro}>{s.intro}</p>
         </header>
-        {status === 'loading' && <p className={styles.status}>{zhTW.collection.loading}</p>}
+        {status === 'loading' && (
+          <p className={styles.status} role="status">
+            {zhTW.collection.loading}
+          </p>
+        )}
         {status === 'error' && (
           <p className={styles.status} role="alert">
             {zhTW.collection.loadFailed}
@@ -169,7 +173,11 @@ function Simulator({
       runs,
       conditions: conditions.map(({ kind, value: v, atLeast }) => ({ kind, value: v, atLeast })),
     };
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+    } catch {
+      // 記不住就算了，下次打開改回預設的設定
+    }
   }, [deckId, profileId, runs, conditions]);
 
   const cardsById = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards]);

@@ -49,7 +49,7 @@
 }
 
 .detail {
-  color: var(--text-faint);
+  color: var(--text-muted);
   font-size: var(--text-xs);
 }
 

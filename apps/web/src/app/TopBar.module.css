@@ -174,3 +174,23 @@
     transition: none;
   }
 }
+
+/* 跳到主要內容：平常看不見，用 Tab 移到時才出現在左上角 */
+.skip {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 1;
+  height: 2rem;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+
+.skip:focus-visible {
+  transform: none;
+}

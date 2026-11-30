@@ -13,6 +13,10 @@ export const zhTW = {
   app: {
     name: 'playmat',
     protocolVersion: '協定版本 {n}',
+    crashTitle: '畫面出了點問題',
+    crashBody: '重新整理通常就會恢復。收藏存在這個瀏覽器裡，不會因為這樣不見。',
+    reload: '重新整理',
+    pageTitle: '{page}｜playmat',
   },
 
   ui: {
@@ -26,6 +30,7 @@ export const zhTW = {
 
   nav: {
     label: '主選單',
+    skip: '跳到主要內容',
     collection: '收藏',
     decks: '牌組',
     profiles: '牌桌設定檔',
@@ -40,6 +45,8 @@ export const zhTW = {
     matching: '符合 {n} 張',
     loading: '正在讀取收藏',
     loadFailed: '讀不到收藏，瀏覽器可能封鎖了網站資料。',
+    saveFailed: '這次的修改沒有存進瀏覽器，重新整理後會不見。',
+    saveQuota: '瀏覽器的儲存空間不夠，這次的修改沒有存起來。',
     search: '搜尋卡名、標籤、備註',
     searchLabel: '搜尋收藏',
     tagsLabel: '依標籤篩選',
@@ -82,6 +89,36 @@ export const zhTW = {
     prev: '上一張',
     next: '下一張',
     position: '{i}／{n}',
+  },
+
+  hints: {
+    dismiss: '知道了',
+    welcomeTitle: '第一次使用嗎？照這個順序開始',
+    welcomeSteps: {
+      collection: '匯入自己的卡圖，或先載入內建的示範卡片。',
+      decks: '從收藏挑卡片，組成牌組。',
+      play: '一個人操作雙方，熟悉牌桌和牌組。',
+      online: '在這一頁開房間，把房間代碼傳給朋友。',
+    },
+    tableTitle: '第一次上牌桌嗎？',
+    tableBody:
+      '拖曳或按右鍵操作卡片。用鍵盤時，按 Tab 移到卡片、Enter 選取、Shift+F10 開卡片選單；按 ? 看全部快捷鍵。',
+  },
+
+  demo: {
+    title: '還沒有卡圖嗎？',
+    body: '先載入一套內建的示範卡片和示範牌組，不用匯入就能開單人牌桌試玩。',
+    load: '載入示範卡片',
+    loaded: '已載入 {n} 張示範卡片和一副示範牌組，可以到單人牌桌試玩',
+    failed: '示範卡片沒有載入成功，再試一次看看',
+    deckName: '示範牌組',
+    tag: '示範',
+    note: '內建的示範卡片，只用來試玩，可以隨時刪除。',
+    cardLabel: '示範卡片',
+    cardBody: '用來試玩牌桌的卡片',
+    cardName: '{color}色{shape}',
+    colors: ['紅', '藍', '綠'],
+    shapes: ['圓形', '方形', '三角形', '菱形'],
   },
 
   backup: {
@@ -772,12 +809,20 @@ export const zhTW = {
     dieResult: '{name}擲 {sides} 面骰',
 
     hoverHint: '拖曳移動，右鍵開啟選單',
+    hoverHintKeys: 'Enter 選取，Shift+F10 開啟選單',
     hiddenHint: '這張牌背面朝上，沒有人看得到正面。',
     dragHint: '放到亮起的區域；按 Esc 或放到別的地方就取消。',
 
     shortcutsTitle: '快捷鍵',
     shortcutsCard: '選取或滑過一張牌時',
     shortcutsTable: '整個牌桌',
+    shortcutsKeyboard: '只用鍵盤操作',
+    keyboardRows: {
+      move: '移到下一張牌或按鈕',
+      select: '選取或取消選取這張牌',
+      menu: '打開卡片選單，可以移到任何區域',
+      cancel: '取消選取、關掉選單或對話框',
+    },
     shortcutsNote: '抽牌、洗牌庫、擲硬幣作用在目前回合的一方。',
     keySpace: '空白鍵',
 

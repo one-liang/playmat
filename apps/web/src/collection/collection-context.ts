@@ -8,6 +8,11 @@ export interface ImportProgress {
   total: number;
 }
 
+export interface ImportOptions {
+  /** 不顯示匯入結果的提示，由呼叫的地方自己說明。 */
+  quiet?: boolean;
+}
+
 export interface CollectionValue {
   status: 'loading' | 'ready' | 'error';
   cards: CardRecord[];
@@ -15,7 +20,7 @@ export interface CollectionValue {
   /** 自訂的牌桌設定檔，內建的不在這裡。 */
   profiles: ProfileRecord[];
   importing: ImportProgress | null;
-  importFiles: (files: File[]) => Promise<ImportSummary | null>;
+  importFiles: (files: File[], options?: ImportOptions) => Promise<ImportSummary | null>;
   stopImport: () => void;
   updateCard: (id: string, patch: CardPatch) => Promise<CardRecord>;
   deleteCard: (id: string) => Promise<void>;
@@ -70,9 +75,14 @@ export function useCardImage(imageId: string, enabled = true): string | null | u
   useEffect(() => {
     if (!enabled || cached !== undefined) return;
     let live = true;
-    void loadImage(imageId).then((url) => {
-      if (live) setLoaded({ id: imageId, url });
-    });
+    loadImage(imageId).then(
+      (url) => {
+        if (live) setLoaded({ id: imageId, url });
+      },
+      () => {
+        if (live) setLoaded({ id: imageId, url: null });
+      },
+    );
     return () => {
       live = false;
     };

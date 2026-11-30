@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import {
   Dialog as DialogRoot,
   DialogBody,
@@ -40,21 +40,23 @@ export function Dialog({
 }: DialogProps) {
   const contentRef = useRef<HTMLDivElement>(null);
 
-  // 打開之前聚焦的元素，關掉後把焦點還給它
-  const [opener] = useState(() =>
-    document.activeElement instanceof HTMLElement ? document.activeElement : null,
-  );
+  // 打開之前聚焦的元素，關掉後把焦點還給它。在 Radix 把焦點移進對話框的那一刻記下來：
+  // 從選單打開時，那時選單已經把焦點還給它的開啟者（例如那張牌），不會記到已經消失的選單項目
+  const openerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    if (!open) return;
     const el = contentRef.current;
     return () => {
-      // 對話框從畫面上拿掉時，焦點還給打開它的元素
+      // 關掉（或整個拿掉）時，焦點還給打開它的元素
+      const opener = openerRef.current;
+      openerRef.current = null;
       const active = document.activeElement;
       if (opener?.isConnected && (!active || active === document.body || el?.contains(active))) {
         opener.focus();
       }
     };
-  }, [opener]);
+  }, [open]);
 
   if (!open) return null;
   return (
@@ -66,6 +68,9 @@ export function Dialog({
         className={cn(size === 'lg' && 'w-[min(60rem,calc(100vw-2rem))]')}
         onKeyDown={onKeyDown}
         onOpenAutoFocus={(e) => {
+          const active = document.activeElement;
+          openerRef.current =
+            active instanceof HTMLElement && active !== document.body ? active : null;
           const target = contentRef.current?.querySelector<HTMLElement>('[data-autofocus]');
           if (!target) return;
           e.preventDefault();

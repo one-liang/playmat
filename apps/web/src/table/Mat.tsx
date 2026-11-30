@@ -271,7 +271,7 @@ export function Nameplate({
   const hand = handZone ? ctx.sides[seat].zones[handZone.id] : undefined;
   const handCount = hand?.kind === 'hand' ? hand.cards.length : 0;
   return (
-    <div className={styles.plate}>
+    <div className={styles.plate} data-plate={seat}>
       <span className={styles.plateName}>{ctx.names[seat]}</span>
       {extra}
       {handZone && (

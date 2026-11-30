@@ -8,6 +8,7 @@ import { useOnline } from '../pwa/status';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
 import { Button } from '../ui/Button';
+import { Hint } from '../ui/Hint';
 import { SelectField, TextInput } from '../ui/TextField';
 import { useToast } from '../ui/toast-context';
 import { createRoom } from './api';
@@ -15,6 +16,14 @@ import { lastNickname, recentRooms, rememberNickname, saveCredential } from './c
 import styles from './HomePage.module.css';
 
 const h = zhTW.home;
+
+const WELCOME_STEPS = [
+  { key: 'collection', href: '#/collection' },
+  { key: 'decks', href: '#/decks' },
+  { key: 'play', href: '#/play' },
+  // 開房間就在這一頁，不用連結
+  { key: 'online', href: null },
+] as const;
 
 /** 首頁：開房間、用代碼加入房間、回到最近的房間。 */
 export function HomePage({ profiles: given }: { profiles?: readonly TableProfile[] }) {
@@ -75,9 +84,26 @@ export function HomePage({ profiles: given }: { profiles?: readonly TableProfile
       <TopBar current="online" />
       <main className={styles.page}>
         <header className={styles.header}>
-          <h1 className={styles.name}>{zhTW.app.name}</h1>
+          <h1 className={styles.name} tabIndex={-1}>
+            {zhTW.app.name}
+          </h1>
           <p className={styles.tagline}>{h.tagline}</p>
         </header>
+
+        <Hint id="welcome" title={zhTW.hints.welcomeTitle} className={styles.welcome}>
+          <ol className={styles.steps}>
+            {WELCOME_STEPS.map(({ key, href }) => (
+              <li key={key}>
+                {href ? (
+                  <a href={href}>{zhTW.nav[key]}</a>
+                ) : (
+                  <span className={styles.stepName}>{zhTW.nav[key]}</span>
+                )}
+                <span>{zhTW.hints.welcomeSteps[key]}</span>
+              </li>
+            ))}
+          </ol>
+        </Hint>
 
         {!online && (
           <section className={styles.offline} role="status" aria-labelledby="offline-title">

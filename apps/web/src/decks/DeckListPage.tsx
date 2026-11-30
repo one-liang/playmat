@@ -1,16 +1,18 @@
 import type { TableProfile } from '@playmat/table-core';
 import { CircleAlert, CircleCheck, Layers, Plus, Upload } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { TopBar } from '../app/TopBar';
 import { BackupReminder } from '../backup/BackupControls';
 import { useBackupPicker } from '../backup/useBackupPicker';
 import { useCollection } from '../collection/collection-context';
+import { LoadDemoButton } from '../demo/LoadDemoButton';
 import { findProfile } from '../profiles/builtin';
 import { useProfiles } from '../profiles/useProfiles';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
+import { FocusHandoff } from '../ui/FocusHandoff';
 import { CardBack } from './CardBack';
 import { checkDeckRecord, deckTotal, failedRules, newDeckName } from './deck-utils';
 import styles from './DeckListPage.module.css';
@@ -22,6 +24,7 @@ export function DeckListPage({ profiles: given }: { profiles?: readonly TablePro
   const profiles = given ?? all;
   const { status, cards, decks, createDeck, importDeck, backupBusy, importing } = useCollection();
   const [creating, setCreating] = useState(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const picker = useBackupPicker((file) => void importDeck(file), 'import-deck');
   const importButton = (
     <Button
@@ -54,7 +57,9 @@ export function DeckListPage({ profiles: given }: { profiles?: readonly TablePro
       <main className={styles.page}>
         <header className={styles.header}>
           <div className={styles.heading}>
-            <h1 className={styles.title}>{s.title}</h1>
+            <h1 ref={titleRef} tabIndex={-1} className={styles.title}>
+              {s.title}
+            </h1>
             {decks.length > 0 && (
               <span className={styles.count}>{fill(s.count, { n: decks.length })}</span>
             )}
@@ -76,7 +81,11 @@ export function DeckListPage({ profiles: given }: { profiles?: readonly TablePro
 
         <BackupReminder />
 
-        {status === 'loading' && <p className={styles.status}>{zhTW.collection.loading}</p>}
+        {status === 'loading' && (
+          <p className={styles.status} role="status">
+            {zhTW.collection.loading}
+          </p>
+        )}
         {status === 'error' && (
           <p className={styles.status} role="alert">
             {zhTW.collection.loadFailed}
@@ -84,33 +93,39 @@ export function DeckListPage({ profiles: given }: { profiles?: readonly TablePro
         )}
 
         {ready && decks.length === 0 && (
-          <section className={styles.empty}>
-            <Layers size={36} className={styles.emptyIcon} aria-hidden />
-            <h2 className={styles.emptyTitle}>{s.emptyTitle}</h2>
-            <p className={styles.emptyBody}>{s.emptyBody}</p>
-            {noCards ? (
-              <>
-                <p className={styles.emptyBody}>{s.needCards}</p>
-                <a className={styles.link} href="#/collection">
-                  {s.goCollection}
-                </a>
-                <p className={styles.emptyBody}>{zhTW.backup.importDeckHint}</p>
-                {importButton}
-              </>
-            ) : (
-              <div className={styles.actions}>
-                <Button
-                  variant="primary"
-                  icon={<Plus />}
-                  onClick={() => void create()}
-                  loading={creating}
-                >
-                  {s.newDeck}
-                </Button>
-                {importButton}
-              </div>
-            )}
-          </section>
+          <FocusHandoff target={titleRef}>
+            <section className={styles.empty}>
+              <Layers size={36} className={styles.emptyIcon} aria-hidden />
+              <h2 className={styles.emptyTitle}>{s.emptyTitle}</h2>
+              <p className={styles.emptyBody}>{s.emptyBody}</p>
+              {noCards ? (
+                <>
+                  <p className={styles.emptyBody}>{s.needCards}</p>
+                  <a className={styles.link} href="#/collection">
+                    {s.goCollection}
+                  </a>
+                  <p className={styles.emptyBody}>{zhTW.demo.body}</p>
+                  <p className={styles.emptyBody}>{zhTW.backup.importDeckHint}</p>
+                  <div className={styles.actions}>
+                    <LoadDemoButton variant="primary" />
+                    {importButton}
+                  </div>
+                </>
+              ) : (
+                <div className={styles.actions}>
+                  <Button
+                    variant="primary"
+                    icon={<Plus />}
+                    onClick={() => void create()}
+                    loading={creating}
+                  >
+                    {s.newDeck}
+                  </Button>
+                  {importButton}
+                </div>
+              )}
+            </section>
+          </FocusHandoff>
         )}
 
         {decks.length > 0 && (
