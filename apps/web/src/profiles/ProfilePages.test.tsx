@@ -236,6 +236,45 @@ describe('設定檔編輯器', () => {
     );
   });
 
+  it('刪除區域後焦點移到「區域」分頁，不會掉回頁首', async () => {
+    const user = userEvent.setup();
+    await openEditor();
+    await user.click(zone('棄牌區'));
+    await user.click(within(panel()).getByRole('button', { name: '刪除區域' }));
+    expect(await screen.findByText(/已刪除「棄牌區」/)).toBeInTheDocument();
+    expect(within(panel()).getByRole('tab', { name: '區域' })).toHaveFocus();
+  });
+
+  it('開局程序：往前移、往後移、刪除之後焦點跟著步驟走', async () => {
+    const user = userEvent.setup();
+    const { dbName } = await openEditor({
+      setup: [{ kind: 'shuffle' }, { kind: 'draw', count: 5 }, { kind: 'draw', count: 1 }],
+    });
+    await user.click(screen.getByRole('tab', { name: /開局程序/ }));
+    const button = (name: string) => within(panel()).getByRole('button', { name });
+
+    // 連按兩次往前移，移動的一直是同一步；到第 1 步時往前移停用，焦點改到往後移
+    await user.click(button('第 3 步往前移'));
+    await waitFor(() => expect(button('第 2 步往前移')).toHaveFocus());
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(button('第 1 步往後移')).toHaveFocus());
+    await waitFor(async () =>
+      expect((await stored(dbName)).profiles[0]!.setup).toEqual([
+        { kind: 'draw', count: 1 },
+        { kind: 'shuffle' },
+        { kind: 'draw', count: 5 },
+      ]),
+    );
+
+    // 刪掉最後一步，焦點移到新的最後一步；全部刪完移到「新增步驟」
+    await user.click(button('刪除第 3 步'));
+    await waitFor(() => expect(button('刪除第 2 步')).toHaveFocus());
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(button('刪除第 1 步')).toHaveFocus());
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(button('新增步驟')).toHaveFocus());
+  });
+
   it('組牌規則：輸入整數就存檔，清空表示不檢查，格式不對時提示', async () => {
     const user = userEvent.setup();
     const { dbName } = await openEditor();
