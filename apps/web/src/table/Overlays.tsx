@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
 import { Button } from '../ui/Button';
+import { FocusHandoff } from '../ui/FocusHandoff';
 import { useCoarsePointer } from '../ui/useCoarsePointer';
 import { deckZone } from './card-actions';
 import styles from './Overlays.module.css';
@@ -29,35 +30,43 @@ export function LookPanel({ seat, position }: { seat: Seat; position: 'top' | 'b
     ? fill(s.searchTitle, { name, zone: zone.name, n: look.count })
     : fill(s.lookTitle, { name, zone: zone.name, n: look.count });
   const isDeck = zone.id === deckZone(ctx.profile).id;
+  // 停止查看後面板消失，焦點回到牌墊上這一疊的選單按鈕
+  const pile = () => document.querySelector<HTMLElement>(`[data-zone-menu="${seat}:${zone.id}"]`);
 
   return (
-    <section
-      className={[styles.look, styles[`look-${position}`]].join(' ')}
-      aria-label={title}
-      onPointerDown={(e) => e.stopPropagation()}
-    >
-      <header className={styles.lookHead}>
-        <h2 className={styles.lookTitle}>{title}</h2>
-        <div className={styles.lookActions}>
-          {isDeck && (
-            <Button size="sm" onClick={() => ctx.run(seat, { type: 'shuffle', zone: zone.id })}>
-              {s.stopAndShuffle}
+    <FocusHandoff target={pile}>
+      <section
+        className={[styles.look, styles[`look-${position}`]].join(' ')}
+        aria-label={title}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        <header className={styles.lookHead}>
+          <h2 className={styles.lookTitle}>{title}</h2>
+          <div className={styles.lookActions}>
+            {isDeck && (
+              <Button size="sm" onClick={() => ctx.run(seat, { type: 'shuffle', zone: zone.id })}>
+                {s.stopAndShuffle}
+              </Button>
+            )}
+            <Button
+              size="sm"
+              data-card-fallback
+              onClick={() => ctx.run(seat, { type: 'stopLooking' })}
+            >
+              {s.stopLooking}
             </Button>
-          )}
-          <Button size="sm" onClick={() => ctx.run(seat, { type: 'stopLooking' })}>
-            {s.stopLooking}
-          </Button>
+          </div>
+        </header>
+        <p className={styles.lookHint}>
+          {fill(touch ? s.lookHintTouch : s.lookHint, { zone: zone.name })}
+        </p>
+        <div className={styles.lookCards}>
+          {cards.map((c) => (
+            <TableCard key={c.id} target={topTarget(c, seat, zone)} size="look" />
+          ))}
         </div>
-      </header>
-      <p className={styles.lookHint}>
-        {fill(touch ? s.lookHintTouch : s.lookHint, { zone: zone.name })}
-      </p>
-      <div className={styles.lookCards}>
-        {cards.map((c) => (
-          <TableCard key={c.id} target={topTarget(c, seat, zone)} size="look" />
-        ))}
-      </div>
-    </section>
+      </section>
+    </FocusHandoff>
   );
 }
 
@@ -159,24 +168,28 @@ export function RollBadge({
     roll.kind === 'coin'
       ? fill(s.coinResult, { name: names[roll.actor] })
       : fill(s.dieResult, { name: names[roll.actor], sides: roll.sides ?? 6 });
+  // 按關閉或自動收起時，焦點回到工具列上擲硬幣、擲骰子的按鈕
+  const rollButton = () => document.querySelector<HTMLElement>(`[data-roll="${roll.kind}"]`);
   return (
-    <div className={styles.roll} role="status" key={roll.seq}>
-      <span className={[styles.rollIcon, styles[`roll-${roll.kind}`]].join(' ')} aria-hidden>
-        {roll.kind === 'coin' ? <Coins size={22} /> : <Dices size={22} />}
-      </span>
-      <span className={styles.rollText}>
-        <span className={styles.rollTitle}>{title}</span>
-        <span className={styles.rollResult}>{roll.result}</span>
-      </span>
-      <button
-        type="button"
-        className={styles.rollClose}
-        onClick={onDismiss}
-        aria-label={zhTW.ui.close}
-      >
-        <X size={16} aria-hidden />
-      </button>
-    </div>
+    <FocusHandoff key={roll.seq} target={rollButton}>
+      <div className={styles.roll} role="status">
+        <span className={[styles.rollIcon, styles[`roll-${roll.kind}`]].join(' ')} aria-hidden>
+          {roll.kind === 'coin' ? <Coins size={22} /> : <Dices size={22} />}
+        </span>
+        <span className={styles.rollText}>
+          <span className={styles.rollTitle}>{title}</span>
+          <span className={styles.rollResult}>{roll.result}</span>
+        </span>
+        <button
+          type="button"
+          className={styles.rollClose}
+          onClick={onDismiss}
+          aria-label={zhTW.ui.close}
+        >
+          <X size={16} aria-hidden />
+        </button>
+      </div>
+    </FocusHandoff>
   );
 }
 

@@ -9,7 +9,7 @@ import {
   type ZoneDef,
 } from '@playmat/table-core';
 import { ArrowDown, ArrowLeft, ArrowUp, Copy, Download, Minus, Plus, Trash2 } from 'lucide-react';
-import { useId, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { TopBar } from '../app/TopBar';
 import { useCollection } from '../collection/collection-context';
 import { collectTags } from '../collection/filter';
@@ -122,6 +122,7 @@ function ProfileEditor({ record }: { record: ProfileRecord }) {
   const [name, setName] = useState(record.name);
   const [addMenu, setAddMenu] = useState<{ x: number; y: number } | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const panelRef = useRef<HTMLElement>(null);
 
   const problems = validateProfile(profile);
   const tags = useMemo(() => collectTags(cards).map((t) => t.tag), [cards]);
@@ -161,6 +162,8 @@ function ProfileEditor({ record }: { record: ProfileRecord }) {
   function remove(zone: ZoneDef) {
     const result = removeZone(latest.current, zone.id);
     if (!result) return;
+    // 刪除鈕跟著區域設定一起消失，先把焦點移到「區域」分頁，不要掉回頁首
+    panelRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
     save(result.profile);
     setSelected(null);
     toast({
@@ -266,7 +269,7 @@ function ProfileEditor({ record }: { record: ProfileRecord }) {
           />
         </section>
 
-        <aside className={styles.panel} aria-label={s.settings}>
+        <aside ref={panelRef} className={styles.panel} aria-label={s.settings}>
           <section className={styles.panelSection}>
             <TextInput
               label={s.name}
@@ -598,6 +601,8 @@ function RulesEditor({
   );
 }
 
+type StepAction = 'up' | 'down' | 'remove';
+
 function SetupEditor({
   profile,
   problems,
@@ -609,6 +614,34 @@ function SetupEditor({
 }) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const { layout, setup } = profile;
+  const listRef = useRef<HTMLOListElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  // 上移、下移、刪除之後焦點要跟著那一步走；等新的步驟畫出來再移過去
+  const pending = useRef<{ index: number; action: StepAction } | null>(null);
+
+  useLayoutEffect(() => {
+    const want = pending.current;
+    if (!want) return;
+    pending.current = null;
+    if (setup.length === 0) {
+      addRef.current?.focus();
+      return;
+    }
+    const index = Math.min(want.index, setup.length - 1);
+    const last = setup.length - 1;
+    // 移到最上面或最下面時那個方向的按鈕停用了，改聚焦另一個方向
+    let action = want.action;
+    if (action === 'up' && index === 0) action = last > 0 ? 'down' : 'remove';
+    if (action === 'down' && index === last) action = last > 0 ? 'up' : 'remove';
+    listRef.current
+      ?.querySelector<HTMLElement>(`[data-step="${index}"][data-action="${action}"]`)
+      ?.focus();
+  }, [setup]);
+
+  function act(index: number, action: StepAction, next: TableProfile) {
+    pending.current = { index, action };
+    onChange(next);
+  }
   const deck = layout.zones.find((z) => z.id === layout.deckZoneId)?.name ?? '';
   const hand = handZone(layout).name;
   const targets = dealTargets(layout);
@@ -634,7 +667,7 @@ function SetupEditor({
       {setup.length === 0 ? (
         <p className={styles.empty}>{s.setupEmpty}</p>
       ) : (
-        <ol className={styles.steps}>
+        <ol ref={listRef} className={styles.steps}>
           {setup.map((step, i) => {
             const n = i + 1;
             const problem = stepProblem(i);
@@ -722,7 +755,9 @@ function SetupEditor({
                     type="button"
                     className={styles.iconButton}
                     disabled={i === 0}
-                    onClick={() => onChange(moveStep(profile, i, -1))}
+                    data-step={i}
+                    data-action="up"
+                    onClick={() => act(i - 1, 'up', moveStep(profile, i, -1))}
                     aria-label={fill(s.stepUp, { n })}
                   >
                     <ArrowUp size={14} aria-hidden />
@@ -731,7 +766,9 @@ function SetupEditor({
                     type="button"
                     className={styles.iconButton}
                     disabled={i === setup.length - 1}
-                    onClick={() => onChange(moveStep(profile, i, 1))}
+                    data-step={i}
+                    data-action="down"
+                    onClick={() => act(i + 1, 'down', moveStep(profile, i, 1))}
                     aria-label={fill(s.stepDown, { n })}
                   >
                     <ArrowDown size={14} aria-hidden />
@@ -739,7 +776,9 @@ function SetupEditor({
                   <button
                     type="button"
                     className={styles.iconButton}
-                    onClick={() => onChange(removeStep(profile, i))}
+                    data-step={i}
+                    data-action="remove"
+                    onClick={() => act(i, 'remove', removeStep(profile, i))}
                     aria-label={fill(s.stepRemove, { n })}
                   >
                     <Trash2 size={14} aria-hidden />
@@ -753,6 +792,7 @@ function SetupEditor({
       <div className={styles.group}>
         <div>
           <Button
+            ref={addRef}
             size="sm"
             icon={<Plus />}
             aria-haspopup="menu"
