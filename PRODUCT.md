@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-React、TypeScript、Vite，做成可安裝的 PWA；後端是 Cloudflare Worker 加 Durable Object，全部用免費方案。這些是使用者在需求討論時確認的，細節見 docs/PRD.md 第五節與 docs/adr/0002。
+React、TypeScript、Vite，做成可安裝的 PWA；後端是 Cloudflare Worker 加 Durable Object，全部用免費方案。這些是使用者在需求討論時確認的，細節見 docs/PRD.md 第五節與 docs/adr/0002。介面元件用 shadcn（Tailwind CSS 加 Radix UI），是使用者在 2026-11-30 指定的，外觀照 DESIGN.md 不變，見 docs/adr/0005。
 
 ## Users
 

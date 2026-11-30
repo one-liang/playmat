@@ -1,5 +1,12 @@
 import type { HTMLAttributes, ReactNode } from 'react';
-import styles from './Panel.module.css';
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 
 export interface PanelProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
   title?: ReactNode;
@@ -9,17 +16,30 @@ export interface PanelProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
   footer?: ReactNode;
 }
 
+/** 有標題列的面板，底層是 shadcn 的 Card。 */
 export function Panel({ title, actions, footer, children, className, ...rest }: PanelProps) {
   return (
-    <section className={[styles.panel, className].filter(Boolean).join(' ')} {...rest}>
-      {(title || actions) && (
-        <header className={styles.header}>
-          {title && <h2 className={styles.title}>{title}</h2>}
-          {actions && <div className={styles.actions}>{actions}</div>}
-        </header>
-      )}
-      <div className={styles.body}>{children}</div>
-      {footer && <footer className={styles.footer}>{footer}</footer>}
-    </section>
+    <Card asChild className={className}>
+      <section {...rest}>
+        {(title || actions) && (
+          <CardHeader asChild>
+            <header>
+              {title && (
+                <CardTitle asChild>
+                  <h2>{title}</h2>
+                </CardTitle>
+              )}
+              {actions && <CardAction>{actions}</CardAction>}
+            </header>
+          </CardHeader>
+        )}
+        <CardContent>{children}</CardContent>
+        {footer && (
+          <CardFooter asChild>
+            <footer>{footer}</footer>
+          </CardFooter>
+        )}
+      </section>
+    </Card>
   );
 }

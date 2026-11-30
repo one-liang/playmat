@@ -10,6 +10,15 @@ if (!URL.createObjectURL) {
   URL.revokeObjectURL = () => {};
 }
 
+// jsdom 沒有 ResizeObserver，Radix 的選單定位會用到
+if (!('ResizeObserver' in globalThis)) {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
 afterEach(() => {
   cleanup();
 });

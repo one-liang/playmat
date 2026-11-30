@@ -267,7 +267,17 @@ playmat 是一張安靜的深灰牌桌。介面像店裡那張用了很久的好
 ### Menus and Dialogs
 
 - **Menu:** 面板灰、line-strong 框、8px 圓角、浮出陰影，項目 32px 高；每個操作右邊標出快捷鍵。
-- **Dialog:** 同樣的面板與陰影，寬度最多 28rem；開啟時焦點進到第一個輸入框，關閉後回到開啟它的按鈕。
+- **Dialog:** 同樣的面板與陰影，寬度最多 28rem；開啟時焦點進到第一個輸入框，焦點鎖在對話框裡，關閉後回到開啟它的按鈕。
+
+### Implementation（shadcn）
+
+- 共用元件用 shadcn，底層是 Radix UI，原始碼在 `apps/web/src/components/ui/`，樣式已經改成這份規格；各頁面透過 `apps/web/src/ui/` 的包裝元件使用，寫法跟以前一樣。
+- 顏色名稱對照在 `apps/web/src/ui/global.css` 的 `@theme`：shadcn 的 `primary` 是琥珀色，`accent` 是滑過時的浮起灰（不是強調色），`border` 是分隔線，`ring` 是焦點外框的淺色。
+- 新增 shadcn 元件時用 `pnpm dlx shadcn@latest add <名稱>`，加進來後要：把 `cn` 改成從 `@/lib/utils` 匯入；字重只用 400 和 600（字型子集只有這兩種）；焦點用 2px 淺色外框，不用 ring；只有浮出的元件有陰影；動畫時間用 `--duration` 系列，關閉時不做動畫。
+- 對話框用 margin 置中，不用 translate(-50%)，文字才不會落在半個像素上變糊。
+- Tailwind 的滑過效果只在有滑鼠的裝置出現，平板點過之後按鈕不會一直亮著。
+- 提示訊息在對話框上方也看得到，點提示不會把對話框關掉。
+- 頁面和牌桌的版面還是 CSS Modules。Modules 不在任何 layer 裡，會蓋過 Tailwind，頁面要微調元件時直接傳 className。
 
 ### Table Card（招牌元件）
 

@@ -1,5 +1,5 @@
-import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
-import styles from './Tabs.module.css';
+import type { ReactNode } from 'react';
+import { Tabs as TabsRoot, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export interface TabItem {
   id: string;
@@ -17,73 +17,28 @@ export interface TabsProps {
   onChange: (id: string) => void;
 }
 
-/** 分頁：方向鍵切換並直接選取，Home、End 跳到頭尾。 */
+/** 分頁，底層是 shadcn 的 Tabs（Radix）：方向鍵切換並直接選取，到頭會繞回來；Home、End 跳到頭尾。 */
 export function Tabs({ label, tabs, value, onChange }: TabsProps) {
-  const baseId = useId();
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  const current = Math.max(
-    0,
-    tabs.findIndex((t) => t.id === value),
-  );
-
-  function select(index: number) {
-    const n = tabs.length;
-    const next = ((index % n) + n) % n;
-    onChange(tabs[next]!.id);
-    refs.current[next]?.focus();
-  }
-
-  function onKeyDown(e: KeyboardEvent) {
-    const moves: Record<string, number> = {
-      ArrowRight: current + 1,
-      ArrowLeft: current - 1,
-      Home: 0,
-      End: tabs.length - 1,
-    };
-    const target = moves[e.key];
-    if (target === undefined) return;
-    e.preventDefault();
-    select(target);
-  }
-
-  const selected = tabs[current];
+  const current = tabs.some((t) => t.id === value) ? value : tabs[0]?.id;
   return (
-    <div className={styles.tabs}>
-      <div role="tablist" aria-label={label} className={styles.list} onKeyDown={onKeyDown}>
-        {tabs.map((tab, i) => {
-          const isSelected = i === current;
-          return (
-            <button
-              key={tab.id}
-              ref={(el) => {
-                refs.current[i] = el;
-              }}
-              type="button"
-              role="tab"
-              id={`${baseId}-tab-${tab.id}`}
-              aria-selected={isSelected}
-              aria-controls={`${baseId}-panel-${tab.id}`}
-              tabIndex={isSelected ? 0 : -1}
-              className={styles.tab}
-              onClick={() => onChange(tab.id)}
-            >
-              {tab.label}
-              {tab.count !== undefined && <span className={styles.count}>{tab.count}</span>}
-            </button>
-          );
-        })}
-      </div>
-      {selected && (
-        <div
-          role="tabpanel"
-          id={`${baseId}-panel-${selected.id}`}
-          aria-labelledby={`${baseId}-tab-${selected.id}`}
-          tabIndex={0}
-          className={styles.panel}
-        >
-          {selected.content}
-        </div>
-      )}
-    </div>
+    <TabsRoot value={current} onValueChange={onChange}>
+      <TabsList aria-label={label}>
+        {tabs.map((tab) => (
+          <TabsTrigger key={tab.id} value={tab.id}>
+            {tab.label}
+            {tab.count !== undefined && (
+              <span className="min-w-5 rounded-full bg-raised px-[5px] text-center text-xs leading-5 text-muted-foreground">
+                {tab.count}
+              </span>
+            )}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      {tabs.map((tab) => (
+        <TabsContent key={tab.id} value={tab.id}>
+          {tab.content}
+        </TabsContent>
+      ))}
+    </TabsRoot>
   );
 }

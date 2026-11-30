@@ -33,7 +33,7 @@ export function CardDialog({ cards, cardId, onNavigate, onClose, allTags }: Card
     if (target) onNavigate(target.id);
   }
 
-  function onKeyDown(e: KeyboardEvent<HTMLDialogElement>) {
+  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     const target = e.target as HTMLElement;
     if (target.closest('input, textarea')) return;
     if (e.key === 'ArrowLeft') go(-1);

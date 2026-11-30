@@ -65,10 +65,12 @@ describe('分頁', () => {
     expect(screen.getByRole('tab', { name: '紀錄' })).toHaveFocus();
   });
 
-  it('只有選中的分頁可以用 Tab 鍵進入', () => {
+  it('只有選中的分頁留在 Tab 鍵的順序裡', async () => {
     render(<TabsHarness />);
-    expect(screen.getByRole('tab', { name: '紀錄' })).toHaveAttribute('tabindex', '0');
-    expect(screen.getByRole('tab', { name: '卡片' })).toHaveAttribute('tabindex', '-1');
+    await userEvent.click(screen.getByRole('tab', { name: '卡片' }));
+    expect(screen.getByRole('tab', { name: '卡片' })).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('tab', { name: '紀錄' })).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByRole('tab', { name: '設定' })).toHaveAttribute('tabindex', '-1');
   });
 });
 
@@ -83,12 +85,27 @@ describe('操作選單', () => {
       'separator',
       { id: 'flip', label: '翻面', shortcut: 'F', onSelect: onFlip },
     ];
-    render(
-      <>
-        <button type="button">外面</button>
-        <Menu label="牌的操作" at={{ x: 10, y: 20 }} items={items} onClose={onClose} {...extra} />
-      </>,
-    );
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button type="button">外面</button>
+          {open && (
+            <Menu
+              label="牌的操作"
+              at={{ x: 10, y: 20 }}
+              items={items}
+              onClose={() => {
+                setOpen(false);
+                onClose();
+              }}
+              {...extra}
+            />
+          )}
+        </>
+      );
+    }
+    render(<Harness />);
     return { onDraw, onFlip, onClose };
   }
 
@@ -113,12 +130,19 @@ describe('操作選單', () => {
     expect(screen.getByRole('menuitem', { name: /公開/ })).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('按 Escape 或點選單外面就關閉', async () => {
+  it('按 Escape 就關閉', async () => {
     const { onClose } = setup();
     await userEvent.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('點選單外面就關閉，點到的東西照常聚焦', async () => {
+    const { onClose } = setup();
     await userEvent.click(screen.getByRole('button', { name: '外面' }));
-    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '外面' })).toHaveFocus();
   });
 });
 
