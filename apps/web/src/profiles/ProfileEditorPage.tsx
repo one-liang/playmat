@@ -23,7 +23,7 @@ import { NumberField } from '../ui/NumberField';
 import { Tabs } from '../ui/Tabs';
 import { SelectField, TextInput } from '../ui/TextField';
 import { useToast } from '../ui/toast-context';
-import { downloadText } from './download';
+import { downloadText } from '../ui/download';
 import {
   EDITOR_LIMITS,
   addStep,

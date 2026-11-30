@@ -2,6 +2,7 @@ import type { TableProfile } from '@playmat/table-core';
 import {
   ArrowLeft,
   ChartColumn,
+  Download,
   ImageUp,
   Maximize2,
   Minus,
@@ -74,7 +75,7 @@ export function DeckEditorPage({ deckId, profiles: given }: DeckEditorPageProps)
 }
 
 function DeckEditor({ deck, profiles }: { deck: DeckRecord; profiles: readonly TableProfile[] }) {
-  const { cards, saveDeck } = useCollection();
+  const { cards, saveDeck, exportDeck, backupBusy } = useCollection();
   const [query, setQuery] = useState('');
   const [pickedTags, setPickedTags] = useState<string[]>([]);
   const [zoomId, setZoomId] = useState<string | null>(null);
@@ -129,9 +130,20 @@ function DeckEditor({ deck, profiles }: { deck: DeckRecord; profiles: readonly T
             </span>
           )}
         </div>
-        <ButtonLink size="sm" icon={<ChartColumn />} href={`#/simulate/${deck.id}`}>
-          {s.simulate}
-        </ButtonLink>
+        <div className={styles.headerActions}>
+          <ButtonLink size="sm" icon={<ChartColumn />} href={`#/simulate/${deck.id}`}>
+            {s.simulate}
+          </ButtonLink>
+          <Button
+            size="sm"
+            icon={<Download />}
+            onClick={() => void exportDeck(deck.id)}
+            loading={backupBusy === 'export'}
+            disabled={backupBusy !== null}
+          >
+            {zhTW.backup.exportDeck}
+          </Button>
+        </div>
         <div className={styles.paneSwitch} role="group" aria-label={s.viewLabel}>
           <button
             type="button"

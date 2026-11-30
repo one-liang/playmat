@@ -1,4 +1,4 @@
-import { FolderOpen, ImagePlus, Search, X } from 'lucide-react';
+import { FolderOpen, ImagePlus, Search, Upload, X } from 'lucide-react';
 import {
   memo,
   useCallback,
@@ -11,6 +11,8 @@ import {
   type ChangeEvent,
 } from 'react';
 import { TopBar } from '../app/TopBar';
+import { BackupMenu, BackupReminder, BackupStatus } from '../backup/BackupControls';
+import { useBackupPicker } from '../backup/useBackupPicker';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
 import { Button } from '../ui/Button';
@@ -27,7 +29,9 @@ const s = zhTW.collection;
 const ACCEPT = 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp';
 
 export function CollectionPage() {
-  const { status, cards, importing, importFiles, stopImport } = useCollection();
+  const { status, cards, importing, importFiles, stopImport, backupBusy, importCollection } =
+    useCollection();
+  const restore = useBackupPicker((file) => void importCollection(file), 'restore-collection');
   const [query, setQuery] = useState('');
   const [pickedTags, setPickedTags] = useState<string[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -78,7 +82,7 @@ export function CollectionPage() {
   const pickFiles = () => fileInput.current?.click();
   const pickFolder = () => folderInput.current?.click();
   const empty = status === 'ready' && cards.length === 0;
-  const busy = importing !== null;
+  const busy = importing !== null || backupBusy !== null;
 
   return (
     <>
@@ -90,9 +94,11 @@ export function CollectionPage() {
             {cards.length > 0 && (
               <span className={styles.count}>{fill(s.count, { n: cards.length })}</span>
             )}
+            {!empty && status === 'ready' && <BackupStatus />}
           </div>
           {!empty && status === 'ready' && (
             <div className={styles.actions}>
+              <BackupMenu />
               <Button icon={<FolderOpen />} onClick={pickFolder} disabled={busy}>
                 {s.importFolder}
               </Button>
@@ -103,6 +109,7 @@ export function CollectionPage() {
           )}
         </header>
 
+        <BackupReminder />
         {importing && <ImportBar progress={importing} onStop={stopImport} />}
 
         {status === 'loading' && <p className={styles.status}>{s.loading}</p>}
@@ -112,7 +119,15 @@ export function CollectionPage() {
           </p>
         )}
 
-        {empty && <EmptyCollection onPickFiles={pickFiles} onPickFolder={pickFolder} busy={busy} />}
+        {empty && (
+          <EmptyCollection
+            onPickFiles={pickFiles}
+            onPickFolder={pickFolder}
+            onRestore={restore.pick}
+            busy={busy}
+            restoring={backupBusy === 'import'}
+          />
+        )}
 
         {cards.length > 0 && (
           <>
@@ -197,6 +212,7 @@ export function CollectionPage() {
           data-testid="import-files"
         />
         <input ref={folderInput} type="file" multiple hidden onChange={onPick} />
+        {restore.input}
       </main>
     </>
   );
@@ -253,11 +269,15 @@ function ImportBar({ progress, onStop }: { progress: ImportProgress; onStop: () 
 function EmptyCollection({
   onPickFiles,
   onPickFolder,
+  onRestore,
   busy,
+  restoring,
 }: {
   onPickFiles: () => void;
   onPickFolder: () => void;
+  onRestore: () => void;
   busy: boolean;
+  restoring: boolean;
 }) {
   const titleId = useId();
   return (
@@ -273,6 +293,15 @@ function EmptyCollection({
         </Button>
         <Button icon={<FolderOpen />} onClick={onPickFolder} disabled={busy}>
           {s.importFolder}
+        </Button>
+        <Button
+          variant="ghost"
+          icon={<Upload />}
+          onClick={onRestore}
+          disabled={busy && !restoring}
+          loading={restoring}
+        >
+          {zhTW.backup.restore}
         </Button>
       </div>
       <ul className={styles.emptyNotes}>

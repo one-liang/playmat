@@ -1,8 +1,19 @@
 import type { TableProfile } from '@playmat/table-core';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  BackupError,
+  collectionFileName,
+  deckFileName,
+  exportCollection as runExportCollection,
+  exportDeck as runExportDeck,
+  importCollection as runImportCollection,
+  importDeck as runImportDeck,
+} from '../backup/backup';
+import { readLastBackup, saveLastBackup } from '../backup/reminder';
 import { BASIC_PROFILE } from '../profiles/builtin';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
+import { downloadBlob } from '../ui/download';
 import { useToast } from '../ui/toast-context';
 import { CollectionContext, type CollectionValue, type ImportProgress } from './collection-context';
 import { importFiles as runImport, type ImportSummary } from './import';
@@ -11,10 +22,34 @@ import { CollectionStore, requestPersistentStorage } from './store';
 import type { CardPatch, CardRecord, DeckRecord, ImageProcessor, ProfileRecord } from './types';
 
 const s = zhTW.collection;
+const b = zhTW.backup;
 /** 匯入時多久把新卡片和進度更新到畫面上一次。 */
 const FLUSH_MS = 120;
 /** 同時壓縮好幾張，完成順序不一定，畫面上照匯入順序排。 */
-const byCreated = (a: CardRecord, b: CardRecord) => a.createdAt - b.createdAt;
+const byCreated = (x: CardRecord, y: CardRecord) => x.createdAt - y.createdAt;
+
+/** 備份檔有問題時給使用者看的說明。 */
+function backupErrorMessage(error: unknown, action: 'export' | 'import'): string {
+  if (!(error instanceof BackupError)) return action === 'export' ? b.exportFailed : b.errorImport;
+  switch (error.code) {
+    case 'not-playmat':
+      return b.errorNotPlaymat;
+    case 'wrong-kind':
+      return error.actual === 'deck' ? b.errorDeckFile : b.errorCollectionFile;
+    case 'newer-version':
+      return b.errorNewer;
+    case 'invalid':
+      return b.errorInvalid;
+    case 'corrupted':
+      return b.errorCorrupted;
+    case 'unsupported':
+      return b.errorUnsupported;
+    case 'too-large':
+      return action === 'export' ? b.exportTooLarge : b.errorInvalid;
+    case 'quota':
+      return b.errorQuota;
+  }
+}
 
 export interface CollectionProviderProps {
   children: ReactNode;
@@ -33,6 +68,9 @@ export function CollectionProvider({
   const [decks, setDecks] = useState<DeckRecord[]>([]);
   const [profiles, setProfiles] = useState<ProfileRecord[]>([]);
   const [importing, setImporting] = useState<ImportProgress | null>(null);
+  const [backupBusy, setBackupBusy] = useState<CollectionValue['backupBusy']>(null);
+  const [lastBackup, setLastBackup] = useState(readLastBackup);
+  const backupRef = useRef(false);
   const storeRef = useRef<CollectionStore | null>(null);
   const processorRef = useRef<ImageProcessor | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -112,7 +150,7 @@ export function CollectionProvider({
   const importFiles = useCallback(
     async (files: File[]) => {
       const store = storeRef.current;
-      if (!store || abortRef.current) return null;
+      if (!store || abortRef.current || backupRef.current) return null;
       const controller = new AbortController();
       abortRef.current = controller;
       processorRef.current ??= createProcessorRef.current();
@@ -266,6 +304,102 @@ export function CollectionProvider({
     [],
   );
 
+  /** 同一時間只做一件備份的事，匯入卡圖時也不做。 */
+  const runBackup = useCallback(
+    async <T,>(action: 'export' | 'import', work: (store: CollectionStore) => Promise<T>) => {
+      const store = storeRef.current;
+      if (!store || backupRef.current || abortRef.current) return null;
+      backupRef.current = true;
+      setBackupBusy(action);
+      try {
+        return await work(store);
+      } catch (error) {
+        toast({ message: backupErrorMessage(error, action), tone: 'error', duration: 8000 });
+        return null;
+      } finally {
+        backupRef.current = false;
+        setBackupBusy(null);
+      }
+    },
+    [toast],
+  );
+
+  /** 匯入後重新讀一次收藏；之前讀不到的卡圖可能補進來了，不再記著讀不到。 */
+  const reload = useCallback(async (store: CollectionStore) => {
+    const [list, deckList, profileList] = await Promise.all([
+      store.listCards(),
+      store.listDecks(),
+      store.listProfiles(),
+    ]);
+    if (storeRef.current !== store) return;
+    for (const [id, url] of urls.current) if (url === null) urls.current.delete(id);
+    setCards(list);
+    setDecks(deckList);
+    setProfiles(profileList);
+  }, []);
+
+  const exportCollection = useCallback(async () => {
+    const done = await runBackup('export', async (store) => {
+      const now = Date.now();
+      const result = await runExportCollection(store, now);
+      downloadBlob(collectionFileName(now), result.blob);
+      saveLastBackup(now);
+      setLastBackup(now);
+      const { cards: c, decks: d, profiles: p } = result;
+      toast({ message: fill(b.exportDone, { cards: c, decks: d, profiles: p }), tone: 'success' });
+      return true;
+    });
+    return done ?? false;
+  }, [runBackup, toast]);
+
+  const importCollection = useCallback(
+    async (file: File) => {
+      const done = await runBackup('import', async (store) => {
+        const { added, updated } = await runImportCollection(store, file);
+        await reload(store);
+        const message =
+          added.cards + added.decks + added.profiles + updated === 0
+            ? b.importUnchanged
+            : fill(updated > 0 ? b.importDoneUpdated : b.importDone, { ...added, n: updated });
+        toast({ message, tone: 'success' });
+        return true;
+      });
+      return done ?? false;
+    },
+    [runBackup, reload, toast],
+  );
+
+  const exportDeck = useCallback(
+    async (deckId: string) => {
+      const done = await runBackup('export', async (store) => {
+        const { blob, deck } = await runExportDeck(store, deckId);
+        downloadBlob(deckFileName(deck.name), blob);
+        toast({ message: fill(b.exportDeckDone, { name: deck.name }), tone: 'success' });
+        return true;
+      });
+      return done ?? false;
+    },
+    [runBackup, toast],
+  );
+
+  const importDeck = useCallback(
+    async (file: File) =>
+      runBackup('import', async (store) => {
+        const plan = await runImportDeck(store, file);
+        await reload(store);
+        const { name } = plan.deck;
+        toast({
+          message:
+            plan.addedCards > 0
+              ? fill(b.importDeckDone, { name, n: plan.addedCards })
+              : fill(b.importDeckDoneNoCards, { name }),
+          tone: 'success',
+        });
+        return plan.deck;
+      }),
+    [runBackup, reload, toast],
+  );
+
   const value = useMemo<CollectionValue>(
     () => ({
       status,
@@ -287,6 +421,12 @@ export function CollectionProvider({
       loadImage,
       peekImage,
       readImage,
+      backupBusy,
+      lastBackup,
+      exportCollection,
+      importCollection,
+      exportDeck,
+      importDeck,
     }),
     [
       status,
@@ -308,6 +448,12 @@ export function CollectionProvider({
       loadImage,
       peekImage,
       readImage,
+      backupBusy,
+      lastBackup,
+      exportCollection,
+      importCollection,
+      exportDeck,
+      importDeck,
     ],
   );
 
