@@ -35,6 +35,19 @@
   gap: var(--space-1);
 }
 
+/* 觸控時小按鈕的點擊範圍往上下撐到 44px，版面不動 */
+@media (pointer: coarse) {
+  .sm {
+    position: relative;
+  }
+
+  .sm::after {
+    content: '';
+    position: absolute;
+    inset: -8px -2px;
+  }
+}
+
 .primary {
   background: var(--accent);
   color: var(--on-accent);

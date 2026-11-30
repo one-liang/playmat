@@ -190,9 +190,12 @@ export function TableScreen({
 
   const rootRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLElement>(null);
+  const centerRef = useRef<HTMLDivElement>(null);
   const ghostRef = useRef<HTMLDivElement>(null);
   const snapshot = useRef<Map<string, CardSnapshot> | null>(null);
   const pointer = useRef<PointerSession | null>(null);
+  /** 最近一次是用手指操作；點牌時牌會取得焦點，這時不要跳出放大預覽。 */
+  const touchInput = useRef(false);
 
   const dialogOpen =
     numberRequest !== null ||
@@ -293,6 +296,20 @@ export function TableScreen({
             }
           : null
       : null;
+  // 手機橫放這種矮畫面，最小的牌也放不下時牌桌要捲動：先捲到自己這一方。
+  // 下方手牌露出的那一截貼齊畫面底部；放不下時以自己的牌墊整塊看得到為優先，手牌少露一點
+  const scrolling = sizes.minMat !== null;
+  useEffect(() => {
+    const el = tableRef.current;
+    const last = el?.lastElementChild;
+    const center = centerRef.current;
+    if (!scrolling || !el || !last || !center) return;
+    const box = el.getBoundingClientRect();
+    const toHand = last.getBoundingClientRect().bottom - box.bottom;
+    const toMat = center.getBoundingClientRect().bottom - box.top;
+    el.scrollTop += Math.min(toHand, toMat);
+  }, [scrolling]);
+
   const rollSeq = roll?.seq ?? null;
   useEffect(() => {
     if (rollSeq === null) return;
@@ -552,6 +569,7 @@ export function TableScreen({
 
   const onCardHover = useCallback((target: CardTarget | null, el: HTMLElement | null) => {
     if (pointer.current?.dragging) return;
+    if (target && touchInput.current) return;
     setHoverKey(target?.key ?? null);
     setHoverRect(el ? el.getBoundingClientRect() : null);
   }, []);
@@ -701,6 +719,16 @@ export function TableScreen({
       <div
         ref={rootRef}
         className={[styles.screen, drag ? styles.dragging : ''].join(' ')}
+        onPointerDownCapture={(e) => {
+          touchInput.current = e.pointerType === 'touch';
+        }}
+        onPointerOverCapture={(e) => {
+          // 平板接了觸控板或滑鼠：一移動就恢復滑過預覽
+          if (e.pointerType !== 'touch') touchInput.current = false;
+        }}
+        onKeyDownCapture={() => {
+          touchInput.current = false;
+        }}
         style={
           {
             '--card-w': `${sizes.pile}px`,
@@ -815,7 +843,7 @@ export function TableScreen({
             <Nameplate seat={top} handZone={hand} extra={plateExtra?.(top)} />
             <div className={styles.halves}>
               <PlayerMat seat={top} mat={mat} />
-              <div className={styles.centerLine} aria-hidden />
+              <div ref={centerRef} className={styles.centerLine} aria-hidden />
               <PlayerMat seat={bottom} mat={mat} />
               {([top, bottom] as const).map((seat) => (
                 <LookPanel key={seat} seat={seat} position={seat === bottom ? 'bottom' : 'top'} />

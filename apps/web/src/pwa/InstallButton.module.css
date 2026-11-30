@@ -27,8 +27,8 @@
 
 .note {
   padding: var(--space-3);
-  border-left: 2px solid var(--accent);
-  border-radius: 0 var(--radius-control) var(--radius-control) 0;
-  background: var(--accent-soft);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--raised);
   color: var(--text);
 }

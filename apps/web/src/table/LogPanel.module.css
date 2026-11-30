@@ -108,6 +108,13 @@
   border-top: 1px solid var(--line);
 }
 
+/* 平板以下紀錄收成抽屜，撤回和結束回合已經在工具列上（斷點跟 Table.module.css 一樣） */
+@media (max-width: 72rem) {
+  .footer {
+    display: none;
+  }
+}
+
 .footer .undo,
 .footer .endTurn {
   flex: 1 1 auto;

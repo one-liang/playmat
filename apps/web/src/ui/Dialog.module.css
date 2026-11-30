@@ -1,5 +1,7 @@
 .dialog {
   width: min(28rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: hidden;
   padding: 0;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-panel);
@@ -27,9 +29,11 @@
   }
 }
 
+/* 標題和底部按鈕固定，中間的內容捲動；手機橫放這種矮畫面也看得到按鈕 */
 .surface {
   display: flex;
   flex-direction: column;
+  max-height: calc(100dvh - 2rem - 2px);
 }
 
 .header {
@@ -63,6 +67,10 @@
 }
 
 .body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0 var(--space-5) var(--space-5);
   color: var(--text-muted);
 }

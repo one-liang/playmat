@@ -12,6 +12,9 @@
   background: var(--bg);
   user-select: none;
   -webkit-user-select: none;
+  /* iOS 長按卡圖不要跳出儲存圖片的選單（長按是叫出操作選單），點兩下也不要放大畫面 */
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
 }
 
 .dragging,

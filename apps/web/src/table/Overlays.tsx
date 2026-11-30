@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
 import { Button } from '../ui/Button';
+import { useCoarsePointer } from '../ui/useCoarsePointer';
 import { deckZone } from './card-actions';
 import styles from './Overlays.module.css';
 import { CardFace, TableCard } from './TableCard';
@@ -16,6 +17,7 @@ const s = zhTW.table;
 /** 查看或搜尋牌堆時浮在牌墊上的面板：看得到的牌照順序排開，可以拖走或右鍵移走。 */
 export function LookPanel({ seat, position }: { seat: Seat; position: 'top' | 'bottom' }) {
   const ctx = useTable();
+  const touch = useCoarsePointer();
   const look = ctx.sides[seat].looking;
   const zone = look && ctx.profile.layout.zones.find((z) => z.id === look.zone);
   const view = zone && ctx.sides[seat].zones[zone.id];
@@ -47,7 +49,9 @@ export function LookPanel({ seat, position }: { seat: Seat; position: 'top' | 'b
           </Button>
         </div>
       </header>
-      <p className={styles.lookHint}>{fill(s.lookHint, { zone: zone.name })}</p>
+      <p className={styles.lookHint}>
+        {fill(touch ? s.lookHintTouch : s.lookHint, { zone: zone.name })}
+      </p>
       <div className={styles.lookCards}>
         {cards.map((c) => (
           <TableCard key={c.id} target={topTarget(c, seat, zone)} size="look" />

@@ -43,6 +43,13 @@
   transition: border-color var(--duration-fast) var(--ease-out);
 }
 
+/* iOS 的 Safari 在字小於 16px 的輸入框聚焦時會放大整頁，觸控裝置把字放大到 16px */
+@media (pointer: coarse) {
+  .input {
+    font-size: 16px;
+  }
+}
+
 .input::placeholder {
   color: var(--text-faint);
 }

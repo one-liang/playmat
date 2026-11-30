@@ -112,7 +112,10 @@ export function TableCard({ target, size = 'mat', style, className }: TableCardP
         }
         ctx.onCardPointerDown(e, target);
       }}
-      onPointerEnter={(e) => ctx.onCardHover(target, e.currentTarget)}
+      // 手指點牌時不跳出放大預覽（會蓋住牌桌而且收不起來），要看大圖用長按選單
+      onPointerEnter={(e) => {
+        if (e.pointerType !== 'touch') ctx.onCardHover(target, e.currentTarget);
+      }}
       onPointerLeave={() => ctx.onCardHover(null, null)}
       onFocus={(e) => ctx.onCardHover(target, e.currentTarget)}
       onBlur={() => ctx.onCardHover(null, null)}

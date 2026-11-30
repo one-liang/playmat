@@ -719,6 +719,7 @@ export const zhTW = {
     lookTitle: '{name}查看{zone}最上面 {n} 張',
     searchTitle: '{name}搜尋{zone}（{n} 張）',
     lookHint: '拖曳或右鍵把牌移到別的區域；沒動的牌照原本的順序留在{zone}。',
+    lookHintTouch: '拖曳或長按把牌移到別的區域；沒動的牌照原本的順序留在{zone}。',
     stopLooking: '看完了',
     stopAndShuffle: '看完並洗牌',
 
