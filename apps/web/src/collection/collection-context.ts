@@ -37,6 +37,17 @@ export interface CollectionValue {
   peekImage: (imageId: string) => string | null | undefined;
   /** 卡圖檔案本身，連線對戰上傳用；收藏裡沒有時回傳 null。 */
   readImage: (imageId: string) => Promise<Blob | null>;
+  /** 正在匯出或匯入備份檔。 */
+  backupBusy: 'export' | 'import' | null;
+  /** 上次匯出收藏檔的時間；沒匯出過是 null。 */
+  lastBackup: number | null;
+  /** 匯出整份收藏並下載；結果用通知顯示，成功回傳 true。 */
+  exportCollection: () => Promise<boolean>;
+  /** 匯入收藏檔，合併到目前的收藏。 */
+  importCollection: (file: File) => Promise<boolean>;
+  exportDeck: (deckId: string) => Promise<boolean>;
+  /** 匯入牌組檔，回傳新加的牌組；失敗時回傳 null。 */
+  importDeck: (file: File) => Promise<DeckRecord | null>;
 }
 
 export const CollectionContext = createContext<CollectionValue | null>(null);

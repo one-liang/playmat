@@ -1,4 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction } from 'idb';
+import type { ImportWrites, StoreSnapshot } from '../backup/merge';
 import { normalizeTags } from './text';
 import type {
   CardPatch,
@@ -29,8 +30,9 @@ interface CollectionSchema extends DBSchema {
   };
 }
 
-/** 會動到卡圖的交易：刪卡片、刪牌組、換牌背。 */
-type WriteTx = IDBPTransaction<CollectionSchema, ('cards' | 'images' | 'decks')[], 'readwrite'>;
+/** 會動到卡圖的交易：刪卡片、刪牌組、換牌背、匯入備份。 */
+type WriteTx = IDBPTransaction<CollectionSchema, ImageStores, 'readwrite'>;
+type ImageStores = ('cards' | 'images' | 'decks')[] | ('cards' | 'images' | 'decks' | 'profiles')[];
 
 export const DEFAULT_DB_NAME = 'playmat';
 const DB_VERSION = 3;
@@ -201,6 +203,65 @@ export class CollectionStore {
     };
     await this.db.put('profiles', next);
     return next;
+  }
+
+  /** 一次讀出全部的卡片、牌組、設定檔和有哪些卡圖，匯出和匯入備份用。 */
+  async snapshot(): Promise<StoreSnapshot> {
+    const tx = this.db.transaction(['cards', 'images', 'decks', 'profiles'], 'readonly');
+    const [cards, imageIds, decks, profiles] = await Promise.all([
+      tx.objectStore('cards').getAll(),
+      tx.objectStore('images').getAllKeys(),
+      tx.objectStore('decks').getAll(),
+      tx.objectStore('profiles').getAll(),
+      tx.done,
+    ]);
+    const byCreated = (a: { createdAt: number }, b: { createdAt: number }) =>
+      a.createdAt - b.createdAt;
+    return {
+      cards: cards.sort(byCreated),
+      decks: decks.sort(byCreated),
+      profiles: profiles.sort(byCreated),
+      imageIds: new Set(imageIds),
+    };
+  }
+
+  /** 讀出幾張卡圖的內容；收藏裡沒有的略過。 */
+  async readImages(ids: readonly string[]): Promise<ImageRecord[]> {
+    const tx = this.db.transaction('images', 'readonly');
+    const [images] = await Promise.all([Promise.all(ids.map((id) => tx.store.get(id))), tx.done]);
+    return images.filter((image): image is ImageRecord => image !== undefined);
+  }
+
+  /**
+   * 把備份檔的內容原樣寫進收藏，全部在同一個交易裡：中途失敗就什麼都沒寫。
+   * 牌組換了牌背時，沒有其他地方用到的舊牌背會刪掉。
+   */
+  async applyImport(writes: Omit<ImportWrites, 'imageIds'> & { images: ImageRecord[] }) {
+    const tx = this.db.transaction(['cards', 'images', 'decks', 'profiles'], 'readwrite');
+    const decks = tx.objectStore('decks');
+    const write = async () => {
+      const old = await Promise.all(writes.decks.map((d) => decks.get(d.id)));
+      await Promise.all([
+        ...writes.images.map((image) => tx.objectStore('images').put(image)),
+        ...writes.cards.map((card) => tx.objectStore('cards').put(card)),
+        ...writes.profiles.map((profile) => tx.objectStore('profiles').put(profile)),
+        ...writes.decks.map((deck) => decks.put(deck)),
+      ]);
+      for (const [i, deck] of writes.decks.entries()) {
+        const back = old[i]?.back;
+        if (back && back !== deck.back) await releaseImage(tx, back);
+      }
+    };
+    const guarded = write().catch((e: unknown) => {
+      // 資料庫自己的錯誤已經讓交易中止了，再中止一次會丟錯，不用理它
+      try {
+        tx.abort();
+      } catch {
+        /* 已經中止 */
+      }
+      throw e;
+    });
+    await Promise.all([guarded, tx.done]);
   }
 
   /** 刪除自訂設定檔；原本用它的牌組改成 fallbackId。回傳改過的牌組。 */

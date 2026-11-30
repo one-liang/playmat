@@ -1,0 +1,54 @@
+.menuLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* 備份提醒 */
+.reminder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+
+.reminderIcon {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+.reminderText {
+  flex: 1 1 24rem;
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.reminderTitle {
+  margin-bottom: var(--space-1);
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+}
+
+.reminderActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

@@ -1,7 +1,9 @@
 import type { TableProfile } from '@playmat/table-core';
-import { CircleAlert, CircleCheck, Layers, Plus } from 'lucide-react';
+import { CircleAlert, CircleCheck, Layers, Plus, Upload } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { TopBar } from '../app/TopBar';
+import { BackupReminder } from '../backup/BackupControls';
+import { useBackupPicker } from '../backup/useBackupPicker';
 import { useCollection } from '../collection/collection-context';
 import { findProfile } from '../profiles/builtin';
 import { useProfiles } from '../profiles/useProfiles';
@@ -18,8 +20,19 @@ const s = zhTW.decks;
 export function DeckListPage({ profiles: given }: { profiles?: readonly TableProfile[] }) {
   const all = useProfiles();
   const profiles = given ?? all;
-  const { status, cards, decks, createDeck } = useCollection();
+  const { status, cards, decks, createDeck, importDeck, backupBusy, importing } = useCollection();
   const [creating, setCreating] = useState(false);
+  const picker = useBackupPicker((file) => void importDeck(file), 'import-deck');
+  const importButton = (
+    <Button
+      icon={<Upload />}
+      onClick={picker.pick}
+      loading={backupBusy === 'import'}
+      disabled={backupBusy !== null || importing !== null}
+    >
+      {zhTW.backup.importDeck}
+    </Button>
+  );
   const cardsById = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards]);
 
   async function create() {
@@ -47,16 +60,21 @@ export function DeckListPage({ profiles: given }: { profiles?: readonly TablePro
             )}
           </div>
           {ready && decks.length > 0 && (
-            <Button
-              variant="primary"
-              icon={<Plus />}
-              onClick={() => void create()}
-              loading={creating}
-            >
-              {s.newDeck}
-            </Button>
+            <div className={styles.actions}>
+              {importButton}
+              <Button
+                variant="primary"
+                icon={<Plus />}
+                onClick={() => void create()}
+                loading={creating}
+              >
+                {s.newDeck}
+              </Button>
+            </div>
           )}
         </header>
+
+        <BackupReminder />
 
         {status === 'loading' && <p className={styles.status}>{zhTW.collection.loading}</p>}
         {status === 'error' && (
@@ -76,16 +94,21 @@ export function DeckListPage({ profiles: given }: { profiles?: readonly TablePro
                 <a className={styles.link} href="#/collection">
                   {s.goCollection}
                 </a>
+                <p className={styles.emptyBody}>{zhTW.backup.importDeckHint}</p>
+                {importButton}
               </>
             ) : (
-              <Button
-                variant="primary"
-                icon={<Plus />}
-                onClick={() => void create()}
-                loading={creating}
-              >
-                {s.newDeck}
-              </Button>
+              <div className={styles.actions}>
+                <Button
+                  variant="primary"
+                  icon={<Plus />}
+                  onClick={() => void create()}
+                  loading={creating}
+                >
+                  {s.newDeck}
+                </Button>
+                {importButton}
+              </div>
             )}
           </section>
         )}
@@ -131,6 +154,7 @@ export function DeckListPage({ profiles: given }: { profiles?: readonly TablePro
             })}
           </ul>
         )}
+        {picker.input}
       </main>
     </>
   );

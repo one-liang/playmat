@@ -12,6 +12,7 @@ import {
   type ZoneDef,
   type ZoneKind,
 } from '@playmat/table-core';
+import { safeFileName } from '../ui/download';
 
 /** 編輯器的上限：比檔案格式嚴格，畫面放得下。 */
 export const EDITOR_LIMITS = {
@@ -320,8 +321,7 @@ export function profileFile(profile: TableProfile): string {
 
 /** 匯出的檔名：設定檔名稱拿掉檔名不能用的字元。 */
 export function profileFileName(name: string): string {
-  const safe = name.replace(/[\\/:*?"<>|\p{Cc}]/gu, '').trim();
-  return `${safe || '牌桌設定檔'}.json`;
+  return `${safeFileName(name, '牌桌設定檔')}.json`;
 }
 
 export type ProfileFileError = 'not-json' | 'not-profile' | 'newer-version' | 'invalid';

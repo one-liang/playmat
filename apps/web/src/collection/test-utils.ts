@@ -1,3 +1,4 @@
+import { sha256Hex } from './process-image';
 import type { ImageProcessor } from './types';
 
 /** 圖檔內容是一段文字，假裝壓縮完的卡圖就是那段文字。內容寫 broken 會讀取失敗。 */
@@ -17,11 +18,13 @@ export function fakeProcessor(
       if (wait) await new Promise((r) => setTimeout(r, wait));
       const text = await file.text();
       if (text === 'broken') throw new Error('讀不出來');
+      const data = new TextEncoder().encode(text).buffer as ArrayBuffer;
+      // 跟正式的一樣用 SHA-256 當識別碼，備份檔會檢查卡圖內容和識別碼對不對得上
       return {
-        sourceHash: `src-${text}`,
-        imageId: `img-${text}`,
+        sourceHash: await sha256Hex(new TextEncoder().encode(`src-${text}`).buffer as ArrayBuffer),
+        imageId: await sha256Hex(data),
         type: 'image/webp',
-        data: new TextEncoder().encode(text).buffer as ArrayBuffer,
+        data,
         width: 600,
         height: 838,
       };
