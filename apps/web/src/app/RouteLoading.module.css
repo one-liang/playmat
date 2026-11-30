@@ -1,0 +1,17 @@
+.page {
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-6) var(--space-10);
+}
+
+/* 通常一下子就載完；慢的時候才浮出來，免得每次換頁都閃一下。減少動態效果時 --duration 是 0，只會晚一點出現 */
+.status {
+  color: var(--text-muted);
+  animation: appear var(--duration) var(--ease-out) 400ms both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
