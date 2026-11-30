@@ -30,6 +30,11 @@ export default defineConfig([
     },
   },
   {
+    // shadcn 元件照它的慣例，同一個檔案也匯出樣式（例如 buttonVariants）
+    files: ['apps/web/src/components/ui/**/*.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
+  {
     files: [
       '**/*.config.{js,ts}',
       'apps/web/e2e/**/*.ts',

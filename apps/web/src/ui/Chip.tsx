@@ -1,14 +1,21 @@
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Badge } from '@/components/ui/badge';
 import { zhTW } from '../strings/zh-TW';
-import styles from './Chip.module.css';
+
+const VARIANT = {
+  neutral: 'secondary',
+  count: 'outline',
+  marker: 'secondary',
+  turn: 'default',
+} as const;
 
 export interface ChipProps {
   /**
    * neutral：一般標籤；count：計數器，等寬數字；marker：標記，前面有色點；
    * turn：「輪到你」，唯一用強調色的標籤。
    */
-  variant?: 'neutral' | 'count' | 'marker' | 'turn';
+  variant?: keyof typeof VARIANT;
   /** 標記的顏色。 */
   color?: string;
   size?: 'sm' | 'md';
@@ -18,6 +25,7 @@ export interface ChipProps {
   removeLabel?: string;
 }
 
+/** 小標籤，底層是 shadcn 的 Badge。 */
 export function Chip({
   variant = 'neutral',
   color,
@@ -27,21 +35,25 @@ export function Chip({
   removeLabel,
 }: ChipProps) {
   return (
-    <span className={[styles.chip, styles[variant], styles[size]].join(' ')}>
+    <Badge variant={VARIANT[variant]} size={size === 'sm' ? 'sm' : 'default'}>
       {variant === 'marker' && (
-        <span className={styles.dot} style={{ background: color }} aria-hidden />
+        <span
+          className="size-2 flex-none rounded-full shadow-[0_0_0_1px_rgb(0_0_0/0.4)]"
+          style={{ background: color }}
+          aria-hidden
+        />
       )}
-      <span className={styles.label}>{children}</span>
+      <span className="truncate">{children}</span>
       {onRemove && (
         <button
           type="button"
-          className={styles.remove}
+          className="-mr-1 inline-flex size-4 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-border-strong hover:text-foreground"
           onClick={onRemove}
           aria-label={removeLabel ?? zhTW.ui.remove.replace('{name}', String(children))}
         >
           <X size={12} aria-hidden />
         </button>
       )}
-    </span>
+    </Badge>
   );
 }

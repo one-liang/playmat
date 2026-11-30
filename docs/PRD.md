@@ -214,7 +214,7 @@
   - 棋鐘用時間戳計算。
   - 不用 `setTimeout`。
 - **狀態保存**：每個操作完成後，把快照和紀錄寫進 SQLite，不從頭重播。
-- **前端**：React、TypeScript、Vite，做成 PWA。
+- **前端**：React、TypeScript、Vite，做成 PWA。介面元件用 shadcn（Tailwind CSS 加 Radix UI），樣式照 DESIGN.md，見 [ADR 0005](adr/0005-shadcn-with-existing-design-tokens.md)。
 - **程式庫結構**（用 pnpm workspaces，暫定）：
   - `packages/table-core`：牌桌狀態，純 TypeScript，不依賴介面，也不依賴執行環境。
   - `apps/web`：前端。

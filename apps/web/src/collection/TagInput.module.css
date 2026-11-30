@@ -45,7 +45,7 @@
   font-size: var(--text-md);
 }
 
-/* iOS 聚焦時不放大整頁，見 ui/TextField.module.css */
+/* iOS 聚焦時不放大整頁，見 components/ui/input.tsx */
 @media (pointer: coarse) {
   .input {
     font-size: 16px;

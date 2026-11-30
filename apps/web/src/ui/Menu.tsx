@@ -1,13 +1,12 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
-import { createPortal } from 'react-dom';
-import styles from './Menu.module.css';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Kbd } from '@/components/ui/kbd';
 
 export interface MenuItem {
   id: string;
@@ -33,122 +32,81 @@ export interface MenuProps {
 
 const EDGE = 8;
 
-/** 操作選單：右鍵或長按叫出，方向鍵移動，Enter 執行，Escape 或點外面關閉。 */
+/**
+ * 操作選單：右鍵或長按叫出，底層是 shadcn 的 DropdownMenu（Radix）。
+ * 打開時焦點在第一個能用的項目；方向鍵移動、可以打字跳到項目，Enter 執行，Escape、Tab 或點外面關閉。
+ */
 export function Menu({ label, at, items, onClose }: MenuProps) {
-  const menuRef = useRef<HTMLDivElement>(null);
-  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const [pos, setPos] = useState(at);
-  const enabled = items
-    .map((item, i) => (item !== 'separator' && !item.disabled ? i : -1))
-    .filter((i) => i >= 0);
+  const contentRef = useRef<HTMLDivElement>(null);
+  // 打開之前聚焦的元素；要在 Radix 把焦點移進選單之前記下來
+  const [opener] = useState(() =>
+    document.activeElement instanceof HTMLElement ? document.activeElement : null,
+  );
 
-  useLayoutEffect(() => {
-    const el = menuRef.current;
-    if (!el) return;
-    const { width, height } = el.getBoundingClientRect();
-    setPos({
-      x: Math.max(EDGE, Math.min(at.x, window.innerWidth - width - EDGE)),
-      y: Math.max(EDGE, Math.min(at.y, window.innerHeight - height - EDGE)),
-    });
-  }, [at]);
+  const entered = useRef(false);
 
-  useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const menu = menuRef.current;
-    const first = enabled[0];
-    if (first !== undefined) itemRefs.current[first]?.focus();
-    return () => {
+  useEffect(
+    () => () => {
       // 關掉選單後焦點回到打開它的地方；點了別的地方就讓瀏覽器聚焦那裡
       const active = document.activeElement;
-      if (opener?.isConnected && (!active || active === document.body || menu?.contains(active))) {
-        opener.focus();
-      }
-    };
-    // 只在打開時聚焦第一個項目
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+      if (opener?.isConnected && (!active || active === document.body)) opener.focus();
+    },
+    [opener],
+  );
 
-  useEffect(() => {
-    function onPointerDown(e: PointerEvent) {
-      if (!menuRef.current?.contains(e.target as Node)) onClose();
-    }
-    document.addEventListener('pointerdown', onPointerDown, true);
-    return () => document.removeEventListener('pointerdown', onPointerDown, true);
-  }, [onClose]);
-
-  function choose(item: MenuItem) {
-    if (item.disabled) return;
-    item.onSelect();
-    onClose();
-  }
-
-  function focusStep(step: number) {
-    const active = itemRefs.current.findIndex((el) => el === document.activeElement);
-    const at = enabled.indexOf(active);
-    const n = enabled.length;
-    const next = enabled[((((at === -1 ? (step > 0 ? -1 : 0) : at) + step) % n) + n) % n];
-    if (next !== undefined) itemRefs.current[next]?.focus();
-  }
-
-  function onKeyDown(e: KeyboardEvent) {
-    switch (e.key) {
-      case 'ArrowDown':
-        focusStep(1);
-        break;
-      case 'ArrowUp':
-        focusStep(-1);
-        break;
-      case 'Home':
-        itemRefs.current[enabled[0]!]?.focus();
-        break;
-      case 'End':
-        itemRefs.current[enabled.at(-1)!]?.focus();
-        break;
-      case 'Escape':
-      case 'Tab':
-        onClose();
-        break;
-      default:
-        return;
-    }
-    e.preventDefault();
-  }
-
-  return createPortal(
-    <div
-      ref={menuRef}
-      role="menu"
-      aria-label={label}
-      className={styles.menu}
-      style={{ left: pos.x, top: pos.y }}
-      onKeyDown={onKeyDown}
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      {items.map((item, i) =>
-        item === 'separator' ? (
-          <div key={`sep-${i}`} role="separator" className={styles.separator} />
-        ) : (
-          <button
-            key={item.id}
-            ref={(el) => {
-              itemRefs.current[i] = el;
-            }}
-            type="button"
-            role="menuitem"
-            tabIndex={-1}
-            aria-disabled={item.disabled || undefined}
-            className={[styles.item, item.danger ? styles.danger : ''].join(' ')}
-            onClick={() => choose(item)}
-          >
-            <span className={styles.icon} aria-hidden>
-              {item.icon}
-            </span>
-            <span className={styles.label}>{item.label}</span>
-            {item.shortcut && <kbd className={styles.shortcut}>{item.shortcut}</kbd>}
-          </button>
-        ),
-      )}
-    </div>,
-    document.body,
+  return (
+    // modal={false}：選單開著時，點外面的東西照常有反應，同時把選單關掉
+    <DropdownMenu open modal={false} onOpenChange={(open) => !open && onClose()}>
+      <DropdownMenuTrigger asChild>
+        {/* 選單沒有固定的按鈕，用一個看不見的點標出要從哪裡展開 */}
+        <span
+          aria-hidden
+          style={{ position: 'fixed', left: at.x, top: at.y, width: 0, height: 0 }}
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        ref={contentRef}
+        aria-label={label}
+        // Radix 預設用看不見的那個點當選單名稱，這裡改用 label
+        aria-labelledby={undefined}
+        side="bottom"
+        align="start"
+        sideOffset={0}
+        collisionPadding={EDGE}
+        onContextMenu={(e) => e.preventDefault()}
+        // Radix 用滑鼠打開時只聚焦選單本身；第一次聚焦時改成聚焦第一個能用的項目
+        onFocus={(e) => {
+          if (entered.current || e.target !== e.currentTarget) return;
+          entered.current = true;
+          e.currentTarget
+            .querySelector<HTMLElement>('[role="menuitem"]:not([data-disabled])')
+            ?.focus();
+        }}
+        // 焦點由上面的 effect 還回去，不要跑到那個看不見的點
+        onCloseAutoFocus={(e) => e.preventDefault()}
+        onKeyDown={(e) => {
+          if (e.key === 'Tab') onClose();
+        }}
+      >
+        {items.map((item, i) =>
+          item === 'separator' ? (
+            <DropdownMenuSeparator key={`sep-${i}`} />
+          ) : (
+            <DropdownMenuItem
+              key={item.id}
+              disabled={item.disabled}
+              variant={item.danger ? 'destructive' : 'default'}
+              onSelect={() => item.onSelect()}
+            >
+              <span className="inline-flex w-4" aria-hidden>
+                {item.icon}
+              </span>
+              <span className="flex-1">{item.label}</span>
+              {item.shortcut && <Kbd>{item.shortcut}</Kbd>}
+            </DropdownMenuItem>
+          ),
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
