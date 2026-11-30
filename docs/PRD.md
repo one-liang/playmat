@@ -1,4 +1,4 @@
-# 產品需求文件：playmat（暫定代號）
+# 產品需求文件：playmat
 
 - 最後更新：2026-11-28
 - 狀態：已確認
@@ -256,8 +256,8 @@
 
 ## 八、名稱
 
-- 開發代號是 `playmat`，不用 PTCG 或任何現有卡牌遊戲的名稱。
-- 正式名稱上線前再決定，到時 repo 名稱和網址一次改好。
+- 正式名稱是 `playmat`，沿用開發代號，不用 PTCG 或任何現有卡牌遊戲的名稱。
+- repo 是 `one-liang/playmat`，正式站是 <https://playmat.oneliang.workers.dev>，測試站是 <https://playmat-staging.oneliang.workers.dev>。
 
 ## 九、初版討論後補充的決定
 

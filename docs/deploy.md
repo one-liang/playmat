@@ -7,7 +7,7 @@ playmat 部署在 Cloudflare Workers（免費方案）。同一個 Worker 同時
 | 測試站 | `playmat-staging` | `develop` | `https://playmat-staging.<你的子網域>.workers.dev` |
 | 正式站 | `playmat` | `main` | `https://playmat.<你的子網域>.workers.dev` |
 
-目前的測試站：<https://playmat-staging.oneliang.workers.dev>。
+目前的正式站：<https://playmat.oneliang.workers.dev>；測試站：<https://playmat-staging.oneliang.workers.dev>。
 
 推送到 `develop` 或 `main` 時，GitHub Actions 的 CI 會先跑型別檢查、lint、單元測試、建置和端對端測試，全部通過才部署。設定檔在 [.github/workflows/ci.yml](../.github/workflows/ci.yml) 和 [apps/worker/wrangler.jsonc](../apps/worker/wrangler.jsonc)。
 
@@ -55,18 +55,18 @@ Account ID 在下面任一個地方：
 
 **用網頁：**
 
-1. 打開 repo 的 [Settings → Secrets and variables → Actions](https://github.com/one-liang/ptcg-gg/settings/secrets/actions)。
+1. 打開 repo 的 [Settings → Secrets and variables → Actions](https://github.com/one-liang/playmat/settings/secrets/actions)。
 2. 按「New repository secret」，名稱填 `CLOUDFLARE_API_TOKEN`，值貼上第 3 步的 Token，按「Add secret」。
 3. 再按一次「New repository secret」，名稱填 `CLOUDFLARE_ACCOUNT_ID`，值貼上第 2 步的 Account ID。
 
 **或用 GitHub CLI**（會請你貼上值，畫面上不會顯示）：
 
 ```powershell
-gh secret set CLOUDFLARE_API_TOKEN --repo one-liang/ptcg-gg
+gh secret set CLOUDFLARE_API_TOKEN --repo one-liang/playmat
 ```
 
 ```powershell
-gh secret set CLOUDFLARE_ACCOUNT_ID --repo one-liang/ptcg-gg
+gh secret set CLOUDFLARE_ACCOUNT_ID --repo one-liang/playmat
 ```
 
 名稱要一字不差，全部大寫。
@@ -76,7 +76,7 @@ gh secret set CLOUDFLARE_ACCOUNT_ID --repo one-liang/ptcg-gg
 重跑 `develop` 最近一次的 CI，或推一個新的 commit 到 `develop`：
 
 ```powershell
-gh run rerun (gh run list --repo one-liang/ptcg-gg --branch develop --workflow CI --limit 1 --json databaseId --jq '.[0].databaseId') --repo one-liang/ptcg-gg
+gh run rerun (gh run list --repo one-liang/playmat --branch develop --workflow CI --limit 1 --json databaseId --jq '.[0].databaseId') --repo one-liang/playmat
 ```
 
 跑完以後確認：
@@ -87,7 +87,10 @@ gh run rerun (gh run list --repo one-liang/ptcg-gg --branch develop --workflow C
 ## 之後的部署
 
 - 合併到 `develop` 就自動更新測試站。
-- 正式站在發佈時更新：從 `develop` 開 `release/<版本>` 分支，合到 `main` 以後自動部署 `playmat`。
+- 正式站在發佈時更新：
+  1. 從 `develop` 開 `release/<版本>` 分支，把三個套件 `package.json` 的 `version` 改成新版本。
+  2. 用 `git merge --no-ff` 合到 `main`，在合併的 commit 打上 `v<版本>` 標籤，再合回 `develop`，刪掉 release 分支。
+  3. 推送 `main` 和標籤以後，CI 通過就自動部署 `playmat`。
 - 網站是 PWA，打開過的瀏覽器會把整個網站存起來。部署新版本後，使用者要等瀏覽器在背景下載完新版本、按畫面左下角的「重新整理」才會看到新版本（建置時產生的 `/sw.js` 帶著這一版所有檔案的清單，任何檔案改了就算新版本）。自己測試時想馬上看到新版本，可以在瀏覽器的開發人員工具清掉網站資料。
 
 ## 在自己的電腦部署
