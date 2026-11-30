@@ -88,6 +88,7 @@ gh run rerun (gh run list --repo one-liang/ptcg-gg --branch develop --workflow C
 
 - 合併到 `develop` 就自動更新測試站。
 - 正式站在發佈時更新：從 `develop` 開 `release/<版本>` 分支，合到 `main` 以後自動部署 `playmat`。
+- 網站是 PWA，打開過的瀏覽器會把整個網站存起來。部署新版本後，使用者要等瀏覽器在背景下載完新版本、按畫面左下角的「重新整理」才會看到新版本（建置時產生的 `/sw.js` 帶著這一版所有檔案的清單，任何檔案改了就算新版本）。自己測試時想馬上看到新版本，可以在瀏覽器的開發人員工具清掉網站資料。
 
 ## 在自己的電腦部署
 

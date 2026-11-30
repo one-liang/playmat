@@ -65,6 +65,18 @@ nav {
   background: var(--accent);
 }
 
+/* 右側的按鈕（安裝） */
+.end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-left: auto;
+}
+
+.end:empty {
+  display: none;
+}
+
 .link:focus-visible {
   outline-offset: -4px;
 }

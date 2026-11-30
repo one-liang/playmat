@@ -487,6 +487,32 @@ export const zhTW = {
     networkError: '連不上伺服器，檢查網路後再試一次。',
   },
 
+  pwa: {
+    description: '線上卡牌桌：管理自己的卡圖收藏、組牌、單人練習，或開房間跟朋友對戰。',
+    updateReady: '有新版本可以用了',
+    updateApply: '重新整理',
+    updateLater: '稍後',
+    offlineTitle: '目前沒有網路連線',
+    offlineBody: '線上對戰需要網路。收藏、組牌、牌桌設定檔、單人牌桌和起手模擬沒有網路也能用。',
+    install: '安裝',
+    installTitle: '安裝 playmat',
+    installIntro: '安裝後可以從主畫面或桌面直接打開，收藏和單人牌桌沒有網路也能用。',
+    installNow: '安裝',
+    installClose: '知道了',
+    iosTitle: 'iPad 和 iPhone',
+    iosStep1: '用 Safari 打開這個網站。',
+    iosStep2: '點網址列旁邊的「分享」按鈕。',
+    iosStep3: '選「加入主畫面」，再點「加入」。',
+    macTitle: 'Mac 上的 Safari',
+    macStep: '在選單列選「檔案」，再選「加入 Dock」。',
+    chromiumTitle: 'Chrome 和 Edge',
+    chromiumStep: '點網址列右側的安裝圖示，或從瀏覽器選單選「安裝 playmat」。',
+    unsupported:
+      '這個瀏覽器不能把網站安裝成 App，可以改用 Chrome、Edge 或 Safari。不安裝也能正常使用。',
+    separateStorage:
+      '在 iPad、iPhone 和 Mac 的 Safari 上，加到主畫面或 Dock 的 playmat 跟瀏覽器裡的是分開的，收藏不會自動帶過去。先在瀏覽器的收藏頁匯出收藏檔，再到安裝好的 playmat 匯入。',
+  },
+
   room: {
     title: '房間 {code}',
     mode: '房間 {code}，第 {n} 局',

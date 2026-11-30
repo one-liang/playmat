@@ -5,6 +5,7 @@ import { DeckEditorPage } from './decks/DeckEditorPage';
 import { DeckListPage } from './decks/DeckListPage';
 import { ProfileEditorPage } from './profiles/ProfileEditorPage';
 import { ProfileListPage } from './profiles/ProfileListPage';
+import { UpdateBanner } from './pwa/UpdateBanner';
 import { HomePage } from './room/HomePage';
 import { RoomPage } from './room/RoomPage';
 import { SimulatePage } from './simulate/SimulatePage';
@@ -61,6 +62,7 @@ export function App({ collection }: AppProps) {
       <CollectionProvider {...collection}>
         <Route hash={hash} />
       </CollectionProvider>
+      <UpdateBanner />
     </ToastProvider>
   );
 }

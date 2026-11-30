@@ -1,9 +1,10 @@
 import { normalizeRoomCode, PROTOCOL_VERSION, type TableProfile } from '@playmat/table-core';
-import { ArrowRight, Plus } from 'lucide-react';
+import { ArrowRight, Plus, WifiOff } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { TopBar } from '../app/TopBar';
 import { findProfile } from '../profiles/builtin';
 import { useProfiles } from '../profiles/useProfiles';
+import { useOnline } from '../pwa/status';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
 import { Button } from '../ui/Button';
@@ -20,6 +21,7 @@ export function HomePage({ profiles: given }: { profiles?: readonly TableProfile
   const all = useProfiles();
   const profiles = given ?? all;
   const toast = useToast();
+  const online = useOnline();
   const [name, setName] = useState(lastNickname);
   const [nameError, setNameError] = useState(false);
   const [profileId, setProfileId] = useState(profiles[0]!.id);
@@ -77,6 +79,18 @@ export function HomePage({ profiles: given }: { profiles?: readonly TableProfile
           <p className={styles.tagline}>{h.tagline}</p>
         </header>
 
+        {!online && (
+          <section className={styles.offline} role="status" aria-labelledby="offline-title">
+            <WifiOff size={20} className={styles.offlineIcon} aria-hidden />
+            <div>
+              <h2 id="offline-title" className={styles.offlineTitle}>
+                {zhTW.pwa.offlineTitle}
+              </h2>
+              <p className={styles.offlineBody}>{zhTW.pwa.offlineBody}</p>
+            </div>
+          </section>
+        )}
+
         <div className={styles.columns}>
           <form
             className={styles.panel}
@@ -109,7 +123,13 @@ export function HomePage({ profiles: given }: { profiles?: readonly TableProfile
               />
             )}
             <div className={styles.actions}>
-              <Button type="submit" variant="primary" icon={<Plus size={16} />} loading={creating}>
+              <Button
+                type="submit"
+                variant="primary"
+                icon={<Plus size={16} />}
+                loading={creating}
+                disabled={!online}
+              >
                 {h.create}
               </Button>
             </div>
@@ -138,7 +158,7 @@ export function HomePage({ profiles: given }: { profiles?: readonly TableProfile
                 }}
               />
               <div className={styles.actions}>
-                <Button type="submit" icon={<ArrowRight size={16} />}>
+                <Button type="submit" icon={<ArrowRight size={16} />} disabled={!online}>
                   {h.join}
                 </Button>
               </div>
