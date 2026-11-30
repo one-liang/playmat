@@ -51,7 +51,7 @@ graph LR
 
 ### S1 驗證 Cloudflare 免費方案的實際限制
 
-- **Issue**：[#1](https://github.com/one-liang/ptcg-gg/issues/1)
+- **Issue**：[#1](https://github.com/one-liang/playmat/issues/1)
 - **目的**：PRD 第五節列出兩項實作前要先確認的事，結果會影響 T11、T13 的設計。
 - **要做**：
   - 用一個實驗用的 Worker 加 Durable Object，實測 SQLite 單筆資料大小上限，以及單次呼叫的 CPU 時間限制。
@@ -62,7 +62,7 @@ graph LR
 
 ### T01 建立 monorepo 與 CI
 
-- **Issue**：[#2](https://github.com/one-liang/ptcg-gg/issues/2)
+- **Issue**：[#2](https://github.com/one-liang/playmat/issues/2)
 - **要做**：
   - pnpm workspaces，三個套件：`packages/table-core`、`apps/web`（React、TypeScript、Vite）、`apps/worker`（Wrangler、Durable Object）。
   - TypeScript 嚴格模式、ESLint、Prettier、Vitest；Playwright 先放一個空的冒煙測試。
@@ -72,7 +72,7 @@ graph LR
 
 ### T02 部署流程
 
-- **Issue**：[#3](https://github.com/one-liang/ptcg-gg/issues/3)
+- **Issue**：[#3](https://github.com/one-liang/playmat/issues/3)
 - **要做**：
   - `apps/worker` 用靜態資源功能提供 `apps/web` 的建置結果。
   - 兩個環境：`playmat-staging`（develop）、`playmat`（main）。
@@ -83,7 +83,7 @@ graph LR
 
 ### T03 設計 token 與基本元件
 
-- **Issue**：[#4](https://github.com/one-liang/ptcg-gg/issues/4)
+- **Issue**：[#4](https://github.com/one-liang/playmat/issues/4)
 - **要做**：
   - 把 design-brief 的配色、字級階梯、圓角、間距寫成 CSS 變數。
   - 思源黑體從專案自己提供（PWA 離線也要能用），只收常用字的子集。
@@ -98,7 +98,7 @@ graph LR
 
 ### T04 牌桌狀態模型（table-core）
 
-- **Issue**：[#5](https://github.com/one-liang/ptcg-gg/issues/5)
+- **Issue**：[#5](https://github.com/one-liang/playmat/issues/5)
 - **要做**：
   - 型別：牌桌設定檔、版面、區域（牌堆、格位區、自由區、手牌區）、牌、牌面狀態、附屬牌、計數器、標記。
   - 從牌組建立牌桌：每張牌一個實例，牌庫指定。
@@ -109,14 +109,14 @@ graph LR
 
 ### T05 基本操作（table-core）
 
-- **Issue**：[#6](https://github.com/one-liang/ptcg-gg/issues/6)
+- **Issue**：[#6](https://github.com/one-liang/playmat/issues/6)
 - **要做**：抽牌、洗牌、移動（區域之間、同區域內換位）、翻面、旋轉 90 度與 180 度、疊成附屬牌與拆開、公開。每個操作產生一筆紀錄，紀錄也依玩家遮蔽隱藏資訊。
 - **完成條件**：每個操作的狀態變化、雙方投影、紀錄文字都有測試。
 - **依賴**：T04。
 
 ### T06 進階操作與權限（table-core）
 
-- **Issue**：[#7](https://github.com/one-liang/ptcg-gg/issues/7)
+- **Issue**：[#7](https://github.com/one-liang/playmat/issues/7)
 - **要做**：
   - 計數器增減、標記增刪。
   - 擲硬幣、擲骰子。
@@ -129,7 +129,7 @@ graph LR
 
 ### T07 撤回、開局程序、對局結束（table-core）
 
-- **Issue**：[#8](https://github.com/one-liang/ptcg-gg/issues/8)
+- **Issue**：[#8](https://github.com/one-liang/playmat/issues/8)
 - **要做**：
   - 撤回：只能撤回整局最新一筆、自己的、不會揭露隱藏資訊的操作。
   - 開局程序執行器：洗牌庫、抽 N 張、拿 N 張以指定牌面狀態放到指定區域。
@@ -140,7 +140,7 @@ graph LR
 
 ### T08 收藏與卡片匯入
 
-- **Issue**：[#9](https://github.com/one-liang/ptcg-gg/issues/9)
+- **Issue**：[#9](https://github.com/one-liang/playmat/issues/9)
 - **要做**：
   - 拖進多張圖檔或整個資料夾，支援 JPG、PNG、WebP，在瀏覽器裡壓縮成 WebP 並統一寬度。
   - 卡名預設為檔名，可改；標籤、備註；同一張卡圖不重複匯入。
@@ -152,7 +152,7 @@ graph LR
 
 ### T09 組牌器
 
-- **Issue**：[#10](https://github.com/one-liang/ptcg-gg/issues/10)
+- **Issue**：[#10](https://github.com/one-liang/playmat/issues/10)
 - **要做**：
   - 從收藏挑卡片、設定張數；牌組列表；每副牌組可換牌背。
   - 依選定牌桌設定檔的組牌規則即時提醒：總張數、同名上限（以卡名計算）、豁免標籤。不符合仍可存檔。
@@ -162,7 +162,7 @@ graph LR
 
 ### T10 單人牌桌
 
-- **Issue**：[#11](https://github.com/one-liang/ptcg-gg/issues/11)
+- **Issue**：[#11](https://github.com/one-liang/playmat/issues/11)
 
 這是第一個完整的視覺畫面，依 design-brief 實作，並走完 Impeccable 的流程：先寫方向說明，完成後做獨立的審查，最後產出 DESIGN.md。
 
@@ -181,7 +181,7 @@ graph LR
 
 ### T11 房間伺服器
 
-- **Issue**：[#12](https://github.com/one-liang/ptcg-gg/issues/12)
+- **Issue**：[#12](https://github.com/one-liang/playmat/issues/12)
 - **要做**：
   - 建房（6 碼房間代碼，排除容易看錯的字）、用暱稱加入、每房限兩人。
   - 可休眠的 WebSocket；房間憑證存在瀏覽器，重新整理自動回到對局。
@@ -194,7 +194,7 @@ graph LR
 
 ### T12 房間流程介面
 
-- **Issue**：[#13](https://github.com/one-liang/ptcg-gg/issues/13)
+- **Issue**：[#13](https://github.com/one-liang/playmat/issues/13)
 - **要做**：
   - 建房和加入頁；分享連結。
   - 選牌組，雙方看得到對方是否符合組牌規則和總張數。
@@ -206,7 +206,7 @@ graph LR
 
 ### T13 卡圖傳送
 
-- **Issue**：[#14](https://github.com/one-liang/ptcg-gg/issues/14)
+- **Issue**：[#14](https://github.com/one-liang/playmat/issues/14)
 - **要做**：
   - 準備好了之後，把牌組用到的卡圖上傳到房間暫存，顯示上傳進度。依 S1 結果不分段：一張卡圖送一則 WebSocket 二進位訊息，存成 SQLite 一筆。
   - 牌第一次對對手可見時，伺服器才給出卡圖識別碼；對手瀏覽器有快取就用快取，沒有才下載。
@@ -216,14 +216,14 @@ graph LR
 
 ### T14 棋鐘
 
-- **Issue**：[#15](https://github.com/one-liang/ptcg-gg/issues/15)
+- **Issue**：[#15](https://github.com/one-liang/playmat/issues/15)
 - **要做**：房主可開啟並設定每人總時間；用時間戳計算，不用計時器；時間到只提示。
 - **完成條件**：測試涵蓋暫停、換手、斷線期間的計時。
 - **依賴**：T12。
 
 ### T15 雙人端對端測試
 
-- **Issue**：[#16](https://github.com/one-liang/ptcg-gg/issues/16)
+- **Issue**：[#16](https://github.com/one-liang/playmat/issues/16)
 - **要做**：Playwright 開兩個瀏覽器，對本機的 Worker 跑完整流程：建房、加入、選牌組、傳卡圖、開局、操作、斷線重連、再來一局。CI 每次推送都跑。
 - **完成條件**：CI 上穩定通過，連跑 10 次沒有偶發失敗。
 - **依賴**：T12、T13。
@@ -234,7 +234,7 @@ graph LR
 
 ### T16 牌桌設定檔編輯器
 
-- **Issue**：[#17](https://github.com/one-liang/ptcg-gg/issues/17)
+- **Issue**：[#17](https://github.com/one-liang/playmat/issues/17)
 - **要做**：
   - 格線拖放配置區域；設定區域類型、名稱、格數、牌面狀態；指定牌庫。
   - 編輯組牌規則與開局程序步驟。
@@ -244,14 +244,14 @@ graph LR
 
 ### T17 起手模擬
 
-- **Issue**：[#18](https://github.com/one-liang/ptcg-gg/issues/18)
+- **Issue**：[#18](https://github.com/one-liang/playmat/issues/18)
 - **要做**：選牌組和設定檔，依開局程序模擬指定次數（預設 1 萬次），統計指定卡名或標籤出現在起手的機率。在背景執行，不卡住介面。
 - **完成條件**：1 萬次模擬在一般筆電 3 秒內完成；用已知機率的牌組驗證結果正確。
 - **依賴**：T07、T09。
 
 ### T18 備份與分享
 
-- **Issue**：[#19](https://github.com/one-liang/ptcg-gg/issues/19)
+- **Issue**：[#19](https://github.com/one-liang/playmat/issues/19)
 - **要做**：
   - 收藏檔：整份收藏（含卡圖）匯出、匯入。
   - 牌組檔：單一牌組和它用到的卡片匯出、匯入，同一張卡圖不重複建立。
@@ -261,28 +261,28 @@ graph LR
 
 ### T19 PWA
 
-- **Issue**：[#20](https://github.com/one-liang/ptcg-gg/issues/20)
+- **Issue**：[#20](https://github.com/one-liang/playmat/issues/20)
 - **要做**：manifest、service worker；單人牌桌和收藏離線可用；新版本偵測與提示重新整理；iPad 加到主畫面的說明。
 - **完成條件**：關掉網路後，已安裝的 PWA 可以打開收藏和單人牌桌。
 - **依賴**：T10。
 
 ### T20 平板與手機
 
-- **Issue**：[#21](https://github.com/one-liang/ptcg-gg/issues/21)
+- **Issue**：[#21](https://github.com/one-liang/playmat/issues/21)
 - **要做**：平板橫向時右側面板收成抽屜；手機可以查卡、管理收藏、組牌；手機橫向可以對戰。
 - **完成條件**：平板與手機尺寸的截圖審查沒有跑版或無法操作的地方。
 - **依賴**：T15 到 T19（所有畫面都做完才調整）。
 
 ### T20b 改用 shadcn 元件
 
-- **Issue**：[#24](https://github.com/one-liang/ptcg-gg/issues/24)
+- **Issue**：[#24](https://github.com/one-liang/playmat/issues/24)
 - **要做**：加入 Tailwind CSS 與 shadcn（底層是 Radix UI）；共用元件（按鈕、對話框、選單、分頁、輸入欄位、標籤、面板）改用 shadcn，對外寫法不變；主題沿用 DESIGN.md，外觀維持現狀；各頁面的版面樣式先保留 CSS Modules。見 [ADR 0005](adr/0005-shadcn-with-existing-design-tokens.md)。
 - **完成條件**：所有畫面跟改版前的截圖比對沒有跑版；鍵盤操作不退步；測試、CI 通過。
 - **依賴**：T20。
 
 ### T21 上線前打磨
 
-- **Issue**：[#22](https://github.com/one-liang/ptcg-gg/issues/22)
+- **Issue**：[#22](https://github.com/one-liang/playmat/issues/22)
 - **要做**：
   - 錯誤狀態、空狀態、載入狀態補齊。
   - 新手提示（可關閉）。
@@ -294,7 +294,7 @@ graph LR
 
 ### T22 定名與第一次發佈
 
-- **Issue**：[#23](https://github.com/one-liang/ptcg-gg/issues/23)
+- **Issue**：[#23](https://github.com/one-liang/playmat/issues/23)
 - **要做**：決定正式名稱；repo、Worker、網址一次改名；開 `release/1.0.0` 分支合到 main 並部署正式站。
 - **完成條件**：正式站上線，main 有 `v1.0.0` 標籤。
 - **依賴**：T21。

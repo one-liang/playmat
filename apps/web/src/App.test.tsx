@@ -7,7 +7,7 @@ afterEach(() => {
 });
 
 describe('App', () => {
-  it('顯示產品代號', () => {
+  it('顯示產品名稱', () => {
     render(<App />);
     expect(screen.getByRole('heading', { level: 1, name: 'playmat' })).toBeTruthy();
   });
