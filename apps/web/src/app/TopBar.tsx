@@ -1,3 +1,4 @@
+import { InstallButton } from '../pwa/InstallButton';
 import { zhTW } from '../strings/zh-TW';
 import styles from './TopBar.module.css';
 
@@ -34,6 +35,9 @@ export function TopBar({ current }: { current?: Section }) {
           ))}
         </ul>
       </nav>
+      <div className={styles.end}>
+        <InstallButton />
+      </div>
     </header>
   );
 }

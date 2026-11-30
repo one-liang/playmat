@@ -30,7 +30,12 @@ export default defineConfig([
     },
   },
   {
-    files: ['**/*.config.{js,ts}', 'apps/web/e2e/**/*.ts', '**/scripts/**/*.mjs'],
+    files: [
+      '**/*.config.{js,ts}',
+      'apps/web/e2e/**/*.ts',
+      'apps/web/plugins/**/*.ts',
+      '**/scripts/**/*.mjs',
+    ],
     languageOptions: { globals: globals.node },
   },
   prettier,
