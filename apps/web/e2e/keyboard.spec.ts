@@ -105,17 +105,21 @@ test('只用鍵盤走完收藏、牌組、單人牌桌', async ({ page }) => {
   await page.keyboard.press('Shift+F10');
   const menu = page.getByRole('menu');
   await expect(menu).toBeVisible();
+  // 等焦點真的進到選單（第一個項目）再按方向鍵，不然按鍵會落在牌上
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
   const moveItem = menu.getByRole('menuitem', { name: '移到自由區' });
   for (
     let i = 0;
-    i < 20 && !(await moveItem.evaluate((el) => el === document.activeElement));
+    i < 30 && !(await moveItem.evaluate((el) => el === document.activeElement));
     i++
   ) {
     await page.keyboard.press('ArrowDown');
   }
+  await expect(moveItem).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(menu).toBeHidden();
-  await expect(log.getByText(`玩家一把${cardName}從手牌區放到自由區`)).toBeVisible();
+  // 用整段紀錄比對，失敗時看得到實際寫了什麼
+  await expect.poll(() => log.innerText()).toContain(`玩家一把${cardName}從手牌區放到自由區`);
   // 牌換了區域，焦點跟著牌走
   await expect(page.locator(`[data-card-id="${cardId}"]`)).toBeFocused();
   await expect(page.locator('[data-hand="0"]').locator(`[data-card-id="${cardId}"]`)).toHaveCount(
