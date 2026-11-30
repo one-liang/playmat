@@ -50,7 +50,7 @@ React、TypeScript、Vite，做成可安裝的 PWA；後端是 Cloudflare Worker
 
 ## Evidence on Hand
 
-目前沒有任何卡圖、標誌或品牌素材。平台不內建卡片，示範用的卡片必須是原創的佔位內容，並標明是示範用。
+目前沒有任何卡圖、標誌或品牌素材。平台不內建卡片，示範用的卡片必須是原創的佔位內容，並標明是示範用。現在內建的示範卡片是 playmat 自己畫的 12 張幾何圖形（紅藍綠三色乘上圓、方、三角、菱形），卡面寫著「示範卡片」，見 DESIGN.md 的 Demo Cards。
 
 ## Product Principles
 

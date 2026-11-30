@@ -49,6 +49,9 @@ export function TopBar({ current }: { current?: Section }) {
 
   return (
     <header ref={barRef} className={styles.bar}>
+      <button type="button" className={styles.skip} onClick={skipToMain}>
+        {zhTW.nav.skip}
+      </button>
       <a href="#/" className={styles.brand}>
         {zhTW.app.name}
       </a>
@@ -85,4 +88,13 @@ export function TopBar({ current }: { current?: Section }) {
       </div>
     </header>
   );
+}
+
+/** 跳過導覽列：焦點移到頁面標題（沒有標題就移到主要內容）。 */
+function skipToMain() {
+  const target =
+    document.querySelector<HTMLElement>('main h1') ?? document.querySelector<HTMLElement>('main');
+  if (!target) return;
+  if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+  target.focus();
 }

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
 import { Button } from '../ui/Button';
+import { Hint } from '../ui/Hint';
 import { describeEntry, type LogContext } from './log-text';
 import { TABLE_KEYS } from './shortcuts';
 import styles from './LogPanel.module.css';
@@ -24,6 +25,8 @@ export interface LogPanelProps {
   onEndTurn: () => void;
   onShowCard: (card: { cardId: string; name: string }) => void;
   gameOver: boolean;
+  /** 顯示第一次上牌桌的操作提示（操作提示關掉時不顯示）。 */
+  showHint?: boolean;
 }
 
 /** 右側的對戰紀錄：最新的在最下面，底部固定撤回和結束回合。 */
@@ -39,8 +42,10 @@ export function LogPanel({
   onEndTurn,
   onShowCard,
   gameOver,
+  showHint = false,
 }: LogPanelProps) {
   const listRef = useRef<HTMLOListElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const ctx: LogContext = useMemo(
     () => ({
       viewer,
@@ -64,7 +69,19 @@ export function LogPanel({
 
   return (
     <aside className={styles.panel} aria-label={s.log}>
-      <h2 className={styles.title}>{s.log}</h2>
+      {showHint && (
+        <Hint
+          id="table"
+          title={zhTW.hints.tableTitle}
+          className={styles.hint}
+          onDismissFocus={() => titleRef.current}
+        >
+          {zhTW.hints.tableBody}
+        </Hint>
+      )}
+      <h2 ref={titleRef} tabIndex={-1} className={styles.title}>
+        {s.log}
+      </h2>
       <ol ref={listRef} className={styles.list} aria-live="polite" aria-relevant="additions">
         {log.length === 0 && <li className={styles.empty}>{s.logEmpty}</li>}
         {log.map((entry) => {

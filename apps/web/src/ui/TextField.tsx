@@ -43,7 +43,7 @@ function Field({
       {hint && (
         <p
           id={`${inputId}-hint`}
-          className={cn('text-xs', invalid ? 'text-destructive-text' : 'text-faint')}
+          className={cn('text-xs', invalid ? 'text-destructive-text' : 'text-muted-foreground')}
         >
           {hint}
         </p>

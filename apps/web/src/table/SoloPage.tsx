@@ -1,15 +1,17 @@
 import type { OpErrorCode, Operation, Seat, TableProfile, TableState } from '@playmat/table-core';
 import { CircleAlert, CircleCheck, Layers, Play, RefreshCw } from 'lucide-react';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { TopBar } from '../app/TopBar';
 import { useCollection } from '../collection/collection-context';
 import type { CardRecord, DeckRecord } from '../collection/types';
 import { checkDeckRecord, deckTotal, failedRules } from '../decks/deck-utils';
+import { LoadDemoButton } from '../demo/LoadDemoButton';
 import { findProfile } from '../profiles/builtin';
 import { useProfiles } from '../profiles/useProfiles';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
 import { Button } from '../ui/Button';
+import { FocusHandoff } from '../ui/FocusHandoff';
 import { SelectField, TextInput } from '../ui/TextField';
 import { useToast } from '../ui/toast-context';
 import { buildPlayers } from './players';
@@ -76,6 +78,7 @@ export function SoloPage({ profiles: given }: { profiles?: readonly TableProfile
   const toast = useToast();
   const { status, cards, decks } = useCollection();
   const cardsById = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards]);
+  const titleRef = useRef<HTMLHeadingElement>(null);
 
   /** 用一組選擇開局；成功回傳 true。 */
   function begin(choice: SoloChoice): boolean {
@@ -124,16 +127,31 @@ export function SoloPage({ profiles: given }: { profiles?: readonly TableProfile
       <TopBar current="play" />
       <main className={styles.page}>
         <header className={styles.header}>
-          <h1 className={styles.title}>{s.title}</h1>
+          <h1 ref={titleRef} tabIndex={-1} className={styles.title}>
+            {s.title}
+          </h1>
           <p className={styles.intro}>{s.intro}</p>
         </header>
+        {status === 'loading' && (
+          <p className={styles.status} role="status">
+            {zhTW.collection.loading}
+          </p>
+        )}
+        {status === 'error' && (
+          <p className={styles.status} role="alert">
+            {zhTW.collection.loadFailed}
+          </p>
+        )}
         {status === 'ready' && (
           <SoloSetup
+            // 從沒有牌組變成有牌組（例如剛載入示範卡片）時重新挑預設的牌組
+            key={decks.length === 0 ? 'empty' : 'decks'}
             decks={decks}
             cardsById={cardsById}
             profiles={profiles}
             initial={game.choice ?? lastChoice()}
             onStart={begin}
+            focusAfter={titleRef}
           />
         )}
       </main>
@@ -147,12 +165,14 @@ function SoloSetup({
   profiles,
   initial,
   onStart,
+  focusAfter,
 }: {
   decks: readonly DeckRecord[];
   cardsById: ReadonlyMap<string, CardRecord>;
   profiles: readonly TableProfile[];
   initial: SoloChoice | null;
   onStart: (choice: SoloChoice) => boolean;
+  focusAfter: RefObject<HTMLElement | null>;
 }) {
   const valid = (id: string | undefined) => (id && decks.some((d) => d.id === id) ? id : undefined);
   const fallback = decks[0]?.id ?? '';
@@ -170,12 +190,20 @@ function SoloSetup({
 
   if (decks.length === 0) {
     return (
-      <section className={styles.empty}>
-        <p>{s.noDecks}</p>
-        <a className={styles.link} href="#/decks">
-          {s.goDecks}
-        </a>
-      </section>
+      <FocusHandoff target={focusAfter}>
+        <section className={styles.empty}>
+          <p>{s.noDecks}</p>
+          <a className={styles.link} href="#/decks">
+            {s.goDecks}
+          </a>
+          {cardsById.size === 0 && (
+            <>
+              <p>{zhTW.demo.body}</p>
+              <LoadDemoButton variant="primary" />
+            </>
+          )}
+        </section>
+      </FocusHandoff>
     );
   }
 

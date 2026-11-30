@@ -10,7 +10,7 @@ import { ToastProvider } from './Toast';
 import { useToast } from './toast-context';
 
 describe('按鈕', () => {
-  it('處理中時停用並告訴螢幕報讀', async () => {
+  it('處理中時擋掉點擊並告訴螢幕報讀，但不拿掉焦點', async () => {
     const onClick = vi.fn();
     render(
       <Button loading onClick={onClick}>
@@ -18,10 +18,12 @@ describe('按鈕', () => {
       </Button>,
     );
     const button = screen.getByRole('button', { name: /存檔/ });
-    expect(button).toBeDisabled();
+    expect(button).not.toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).toHaveAttribute('aria-busy', 'true');
     await userEvent.click(button);
     expect(onClick).not.toHaveBeenCalled();
+    expect(button).toHaveFocus();
   });
 });
 
@@ -175,6 +177,34 @@ describe('對話框', () => {
     await userEvent.click(screen.getByRole('button', { name: '關閉' }));
     expect(onClose).toHaveBeenCalledOnce();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+  it('一直掛著、只切換 open 的對話框，關掉後焦點也回到打開它的按鈕', async () => {
+    const user = userEvent.setup();
+    function Toggle() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            查看卡片
+          </button>
+          <Dialog open={open} title="卡片" onClose={() => setOpen(false)}>
+            <p>內容</p>
+          </Dialog>
+        </>
+      );
+    }
+    render(<Toggle />);
+    const opener = screen.getByRole('button', { name: '查看卡片' });
+    await user.click(opener);
+    expect(screen.getByRole('dialog', { name: '卡片' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+
+    // 第二次打開關掉也一樣
+    await user.click(opener);
+    await user.click(screen.getByRole('button', { name: '關閉' }));
+    expect(opener).toHaveFocus();
   });
 });
 

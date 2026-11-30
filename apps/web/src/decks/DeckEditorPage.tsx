@@ -2,6 +2,7 @@ import type { TableProfile } from '@playmat/table-core';
 import {
   ArrowLeft,
   ChartColumn,
+  Check,
   Download,
   ImageUp,
   Maximize2,
@@ -54,20 +55,29 @@ export function DeckEditorPage({ deckId, profiles: given }: DeckEditorPageProps)
   return (
     <>
       <TopBar current="decks" />
-      {status === 'loading' && <p className={styles.status}>{zhTW.collection.loading}</p>}
-      {status === 'error' && (
-        <p className={styles.status} role="alert">
-          {zhTW.collection.loadFailed}
-        </p>
-      )}
-      {status === 'ready' && !deck && (
-        <div className={styles.status}>
-          <p>{s.notFound}</p>
-          <a className={styles.backLink} href="#/decks">
-            <ArrowLeft size={16} aria-hidden />
-            {s.allDecks}
-          </a>
-        </div>
+      {!deck && (
+        // 讀取中、讀不到、找不到時也放在 main 裡，換頁時焦點才有地方去
+        <main>
+          {status === 'loading' && (
+            <p className={styles.status} role="status">
+              {zhTW.collection.loading}
+            </p>
+          )}
+          {status === 'error' && (
+            <p className={styles.status} role="alert">
+              {zhTW.collection.loadFailed}
+            </p>
+          )}
+          {status === 'ready' && !deck && (
+            <div className={styles.status}>
+              <p>{s.notFound}</p>
+              <a className={styles.backLink} href="#/decks">
+                <ArrowLeft size={16} aria-hidden />
+                {s.allDecks}
+              </a>
+            </div>
+          )}
+        </main>
       )}
       {deck && <DeckEditor key={deck.id} deck={deck} profiles={profiles} />}
     </>
@@ -201,6 +211,7 @@ function DeckEditor({ deck, profiles }: { deck: DeckRecord; profiles: readonly T
                           )
                         }
                       >
+                        {activeTags.includes(tag) && <Check size={14} aria-hidden />}
                         {tag}
                         <span className={styles.tagCount}>{count}</span>
                       </button>
@@ -293,7 +304,11 @@ const PickTile = memo(function PickTile({
           <button
             type="button"
             className={styles.iconButton}
-            onClick={() => onRemove(card.id)}
+            onClick={(e) => {
+              // 減到 0 張時這顆按鈕會消失，焦點先移到同一張卡的加入按鈕
+              if (count === 1) e.currentTarget.closest('li')?.querySelector('button')?.focus();
+              onRemove(card.id);
+            }}
             aria-label={fill(s.remove, { name: card.name })}
           >
             <Minus size={14} aria-hidden />
@@ -454,7 +469,15 @@ function DeckPanel({
                   <button
                     type="button"
                     className={styles.iconButton}
-                    onClick={() => onRemove(card.id)}
+                    onClick={(e) => {
+                      // 減到 0 張時整列會消失，焦點移到下一列（沒有就上一列）的減號
+                      if (count === 1) {
+                        const row = e.currentTarget.closest('li');
+                        const next = row?.nextElementSibling ?? row?.previousElementSibling;
+                        next?.querySelector<HTMLElement>('button')?.focus();
+                      }
+                      onRemove(card.id);
+                    }}
                     aria-label={fill(s.remove, { name: card.name })}
                   >
                     <Minus size={14} aria-hidden />

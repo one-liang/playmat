@@ -1,4 +1,4 @@
-import { FolderOpen, ImagePlus, Search, Upload, X } from 'lucide-react';
+import { Check, FolderOpen, ImagePlus, Search, Upload, X } from 'lucide-react';
 import {
   memo,
   useCallback,
@@ -9,14 +9,17 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type RefObject,
 } from 'react';
 import { TopBar } from '../app/TopBar';
 import { BackupMenu, BackupReminder, BackupStatus } from '../backup/BackupControls';
 import { useBackupPicker } from '../backup/useBackupPicker';
+import { LoadDemoButton } from '../demo/LoadDemoButton';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/TextField';
+import { useFocusOnUnmount } from '../ui/useFocusOnUnmount';
 import { CardDialog } from './CardDialog';
 import { CardImage } from './CardImage';
 import { useCollection, type ImportProgress } from './collection-context';
@@ -37,6 +40,7 @@ export function CollectionPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const deferredQuery = useDeferredValue(query);
 
   const tags = useMemo(() => collectTags(cards), [cards]);
@@ -90,7 +94,9 @@ export function CollectionPage() {
       <main className={styles.page}>
         <header className={styles.header}>
           <div className={styles.heading}>
-            <h1 className={styles.title}>{s.title}</h1>
+            <h1 ref={titleRef} tabIndex={-1} className={styles.title}>
+              {s.title}
+            </h1>
             {cards.length > 0 && (
               <span className={styles.count}>{fill(s.count, { n: cards.length })}</span>
             )}
@@ -112,7 +118,11 @@ export function CollectionPage() {
         <BackupReminder />
         {importing && <ImportBar progress={importing} onStop={stopImport} />}
 
-        {status === 'loading' && <p className={styles.status}>{s.loading}</p>}
+        {status === 'loading' && (
+          <p className={styles.status} role="status">
+            {s.loading}
+          </p>
+        )}
         {status === 'error' && (
           <p className={styles.status} role="alert">
             {s.loadFailed}
@@ -126,6 +136,7 @@ export function CollectionPage() {
             onRestore={restore.pick}
             busy={busy}
             restoring={backupBusy === 'import'}
+            focusAfter={titleRef}
           />
         )}
 
@@ -152,6 +163,7 @@ export function CollectionPage() {
                       aria-pressed={activeTags.includes(tag)}
                       onClick={() => toggleTag(tag)}
                     >
+                      {activeTags.includes(tag) && <Check size={14} aria-hidden />}
                       {tag}
                       <span className={styles.tagCount}>{count}</span>
                     </button>
@@ -257,7 +269,7 @@ function ImportBar({ progress, onStop }: { progress: ImportProgress; onStop: () 
         aria-valuemax={progress.total}
         aria-valuenow={progress.done}
       >
-        <div className={styles.progressFill} style={{ width: `${percent}%` }} />
+        <div className={styles.progressFill} style={{ transform: `scaleX(${percent / 100})` }} />
       </div>
       <Button size="sm" variant="ghost" onClick={onStop}>
         {s.importStop}
@@ -272,16 +284,22 @@ function EmptyCollection({
   onRestore,
   busy,
   restoring,
+  focusAfter,
 }: {
   onPickFiles: () => void;
   onPickFolder: () => void;
   onRestore: () => void;
   busy: boolean;
   restoring: boolean;
+  /** 卡片進來、空狀態消失時，焦點移到這裡。 */
+  focusAfter: RefObject<HTMLElement | null>;
 }) {
   const titleId = useId();
+  const demoId = useId();
+  const ref = useRef<HTMLElement>(null);
+  useFocusOnUnmount(ref, focusAfter);
   return (
-    <section className={styles.empty} aria-labelledby={titleId}>
+    <section ref={ref} className={styles.empty} aria-labelledby={titleId}>
       <ImagePlus size={36} className={styles.emptyIcon} aria-hidden />
       <h2 id={titleId} className={styles.emptyTitle}>
         {s.emptyTitle}
@@ -308,6 +326,15 @@ function EmptyCollection({
         <li>{s.emptyFormats}</li>
         <li>{s.emptyStorage}</li>
       </ul>
+      <div className={styles.demo} role="group" aria-labelledby={demoId}>
+        <div className={styles.demoText}>
+          <h3 id={demoId} className={styles.demoTitle}>
+            {zhTW.demo.title}
+          </h3>
+          <p className={styles.demoBody}>{zhTW.demo.body}</p>
+        </div>
+        <LoadDemoButton />
+      </div>
     </section>
   );
 }

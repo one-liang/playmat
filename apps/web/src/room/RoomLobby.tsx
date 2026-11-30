@@ -146,10 +146,15 @@ function ClockPicker({
       label={r.clockLabel}
       className={styles.clockPicker}
       value={minutes === null ? '' : String(minutes)}
-      disabled={busy}
-      onChange={(e) =>
-        void send({ type: 'clock', minutes: e.target.value === '' ? null : Number(e.target.value) })
-      }
+      aria-busy={busy || undefined}
+      onChange={(e) => {
+        // 跟牌組選單一樣，送出中不停用，變更先忽略
+        if (busy) return;
+        void send({
+          type: 'clock',
+          minutes: e.target.value === '' ? null : Number(e.target.value),
+        });
+      }}
       options={[
         { value: '', label: clockSetting(null) },
         ...presets.map((n) => ({ value: String(n), label: clockSetting(n) })),
@@ -265,7 +270,7 @@ function NextStep({
       >
         <div
           className={styles.progressFill}
-          style={{ width: `${total > 0 ? (done / total) * 100 : 0}%` }}
+          style={{ transform: `scaleX(${total > 0 ? done / total : 0})` }}
         />
       </div>
     );
@@ -406,7 +411,20 @@ function DeckPicker({
   const known = decks.some((d) => d.id === deckId);
   const inLobby = room.phase === 'lobby';
 
-  if (status !== 'ready') return null;
+  if (status === 'loading') {
+    return (
+      <p className={styles.noDecks} role="status">
+        {zhTW.collection.loading}
+      </p>
+    );
+  }
+  if (status === 'error') {
+    return (
+      <p className={styles.noDecks} role="alert">
+        {zhTW.collection.loadFailed}
+      </p>
+    );
+  }
   if (decks.length === 0) {
     return (
       <div className={styles.noDecks}>
@@ -419,6 +437,8 @@ function DeckPicker({
   }
 
   async function choose(id: string) {
+    // 送出中不停用選單（停用會讓鍵盤焦點掉出去），這時的變更直接忽略，選單會回到原本的值
+    if (busy) return;
     const deck = decks.find((d) => d.id === id);
     if (!deck) return;
     const payload = roomDeck(deck, cardsById);
@@ -442,7 +462,8 @@ function DeckPicker({
       <SelectField
         label={r.deckLabel}
         value={known ? deckId : ''}
-        disabled={!inLobby || busy}
+        disabled={!inLobby}
+        aria-busy={busy || undefined}
         onChange={(e) => void choose(e.target.value)}
         options={[
           { value: '', label: placeholder, disabled: true },

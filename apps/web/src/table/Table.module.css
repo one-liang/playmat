@@ -431,6 +431,29 @@
   outline-offset: 2px;
 }
 
+/* 選取不只靠外框顏色：左上角再加一個打勾的圓點，跟鍵盤焦點的外框分得出來 */
+.selected::after {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  z-index: 2;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231b1c1f' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")
+    center / 12px no-repeat;
+  box-shadow: 0 0 0 2px var(--bg);
+  rotate: calc(var(--rot, 0deg) * -1);
+  content: '';
+  pointer-events: none;
+}
+
+/* 選取中的牌又有鍵盤焦點時，外面再多一圈焦點色 */
+.selected:focus-visible {
+  box-shadow: 0 0 0 6px var(--focus);
+}
+
 .pickable {
   outline: 2px dashed var(--text);
   outline-offset: 2px;

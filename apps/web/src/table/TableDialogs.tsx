@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { CardImage } from '../collection/CardImage';
 import { fill } from '../strings/format';
@@ -139,7 +140,9 @@ export function MarkerDialog({
                 onChange={() => setColor(c.value)}
                 className={styles.colorInput}
               />
-              <span className={styles.swatch} style={{ background: c.value }} aria-hidden />
+              <span className={styles.swatch} style={{ background: c.value }} aria-hidden>
+                {color === c.value && <Check size={12} strokeWidth={3.5} />}
+              </span>
               <span>{s.markerColors[c.id]}</span>
             </label>
           ))}
@@ -208,6 +211,13 @@ const CARD_ROWS: [CardAction, string][] = [
   ['zoom', s.zoom],
 ];
 
+const KEYBOARD_ROWS: [string, string][] = [
+  [s.keyboardRows.move, 'Tab'],
+  [s.keyboardRows.select, 'Enter'],
+  [s.keyboardRows.menu, 'Shift+F10'],
+  [s.keyboardRows.cancel, 'Esc'],
+];
+
 const TABLE_ROWS: [TableAction, string][] = [
   ['draw', s.draw],
   ['shuffle', s.shuffle],
@@ -273,6 +283,17 @@ export function ShortcutsDialog({
             ))}
           </dl>
           <p className={styles.note}>{note}</p>
+          <h3 className={styles.shortcutHead}>{s.shortcutsKeyboard}</h3>
+          <dl className={styles.keys}>
+            {KEYBOARD_ROWS.map(([label, key]) => (
+              <div key={key} className={styles.keyRow}>
+                <dt>{label}</dt>
+                <dd>
+                  <kbd className={styles.kbd}>{key}</kbd>
+                </dd>
+              </div>
+            ))}
+          </dl>
         </section>
       </div>
     </Dialog>

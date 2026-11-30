@@ -22,6 +22,7 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { fill } from '../strings/format';
 import { zhTW } from '../strings/zh-TW';
@@ -177,6 +178,16 @@ export function TableScreen({
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [hints, setHints] = useState(loadHints);
   const [logOpen, setLogOpen] = useState(false);
+  const sideRef = useRef<HTMLDivElement>(null);
+  const logToggleRef = useRef<HTMLButtonElement>(null);
+  // 窄畫面的對戰紀錄是抽屜：打開時焦點移進去，關上時焦點如果在裡面就回到開關按鈕
+  const logWasOpen = useRef(false);
+  useEffect(() => {
+    if (logOpen) sideRef.current?.querySelector<HTMLElement>('h2[tabindex="-1"]')?.focus();
+    else if (logWasOpen.current && sideRef.current?.contains(document.activeElement))
+      logToggleRef.current?.focus();
+    logWasOpen.current = logOpen;
+  }, [logOpen]);
   const [resultSeen, setResultSeen] = useState(false);
   const [rollDismissed, setRollDismissed] = useState(() => log.at(-1)?.seq ?? 0);
   const [sizes, setSizes] = useState<CardSizes>({
@@ -194,6 +205,7 @@ export function TableScreen({
   const ghostRef = useRef<HTMLDivElement>(null);
   const snapshot = useRef<Map<string, CardSnapshot> | null>(null);
   const pointer = useRef<PointerSession | null>(null);
+  useCardFocusFollow(rootRef);
   /** 最近一次是用手指操作；點牌時牌會取得焦點，這時不要跳出放大預覽。 */
   const touchInput = useRef(false);
 
@@ -359,7 +371,9 @@ export function TableScreen({
   useLayoutEffect(() => {
     keyHandler.current = (e: KeyboardEvent) => {
       if (e.defaultPrevented || isTyping(e.target) || menu || dialogOpen) return;
-      if ((e.target as HTMLElement | null)?.closest?.('dialog')) return;
+      const el = e.target as HTMLElement | null;
+      // 焦點在對話框裡（原生 dialog 或 Radix 的 role=dialog，例如離開房間的確認）時不處理牌桌快捷鍵
+      if (el?.closest?.('dialog, [role="dialog"], [role="alertdialog"]')) return;
       if (e.key === 'Escape') {
         // 拖曳中按 Esc：放棄這次拖曳，牌留在原處
         if (pointer.current?.dragging) {
@@ -375,6 +389,13 @@ export function TableScreen({
       }
       const shortcut = shortcutFor(e);
       if (!shortcut || gameOver) return;
+      // 焦點在牌以外的按鈕、連結上時，空白鍵照常按下那個按鈕，不拿來放大牌
+      if (
+        e.key === ' ' &&
+        el?.closest?.('button, a, select, [role="menuitem"], [role="tab"]') &&
+        !el.closest('[data-card-id]')
+      )
+        return;
       if (shortcut.kind === 'table') {
         e.preventDefault();
         tableAction(shortcut.action);
@@ -711,6 +732,7 @@ export function TableScreen({
       onEndTurn={() => tableAction('endTurn')}
       onShowCard={setZoomCard}
       gameOver={gameOver}
+      showHint={hints}
     />
   );
 
@@ -803,6 +825,7 @@ export function TableScreen({
                 size="sm"
                 variant="ghost"
                 icon={<ScrollText size={16} />}
+                ref={logToggleRef}
                 onClick={() => setLogOpen((v) => !v)}
                 aria-expanded={logOpen}
               >
@@ -884,7 +907,9 @@ export function TableScreen({
             <Nameplate seat={bottom} handZone={hand} extra={plateExtra?.(bottom)} />
             {hand && <HandDock seat={bottom} zone={hand} position="bottom" />}
           </main>
-          <div className={[styles.side, logOpen ? styles.sideOpen : ''].join(' ')}>{logPanel}</div>
+          <div ref={sideRef} className={[styles.side, logOpen ? styles.sideOpen : ''].join(' ')}>
+            {logPanel}
+          </div>
         </div>
 
         {hoverTarget && hoverRect && !drag && !menu && (
@@ -1097,4 +1122,62 @@ function ResultDialog({
       {extra}
     </Dialog>
   );
+}
+
+/**
+ * 用鍵盤操作牌時，牌換區域會整個重新產生，焦點會掉到 body。
+ * 記住最後聚焦的牌；它被拿掉、焦點掉了，就聚焦它在新位置的元素，
+ * 找不到（例如放回牌庫變成背面）就聚焦原本那一區的選單按鈕。
+ */
+function useCardFocusFollow(rootRef: RefObject<HTMLElement | null>) {
+  const last = useRef<{ el: HTMLElement; id: string; fallback: HTMLElement | null } | null>(null);
+
+  useEffect(() => {
+    const onIn = (e: FocusEvent) => {
+      const el = e.target instanceof HTMLElement ? e.target : null;
+      const card = el?.closest<HTMLElement>('[data-card-id]');
+      if (card?.dataset.cardId && rootRef.current?.contains(card)) {
+        // 手牌區沒有自己的選單按鈕，改用名牌上的手牌按鈕
+        const hand = card.closest<HTMLElement>('[data-hand]');
+        const zone = hand
+          ? rootRef.current.querySelector(`[data-plate="${hand.dataset.hand}"]`)
+          : card.closest('section');
+        last.current = {
+          el: card,
+          id: card.dataset.cardId,
+          fallback: zone?.querySelector<HTMLElement>('button[aria-haspopup="menu"]') ?? null,
+        };
+      } else if (!el?.closest('[role="menu"], [role="dialog"], [role="alertdialog"], dialog')) {
+        // 焦點到了牌以外、也不是從牌打開的選單或對話框，就不用再跟著
+        last.current = null;
+      }
+    };
+    const onOut = (e: FocusEvent) => {
+      const el = e.target instanceof HTMLElement ? e.target : null;
+      if (!el?.closest('[data-card-id]')) return;
+      // 牌還在、焦點卻掉到 body：是點了牌桌的空白處，不是牌被移走
+      queueMicrotask(() => {
+        if (el.isConnected && (!document.activeElement || document.activeElement === document.body))
+          last.current = null;
+      });
+    };
+    document.addEventListener('focusin', onIn);
+    document.addEventListener('focusout', onOut);
+    return () => {
+      document.removeEventListener('focusin', onIn);
+      document.removeEventListener('focusout', onOut);
+    };
+  }, [rootRef]);
+
+  useLayoutEffect(() => {
+    const want = last.current;
+    const root = rootRef.current;
+    // 原本那個元素還在就不用管：焦點正在移走（例如按 Tab 的途中 activeElement 暫時是 body）
+    if (!want || !root || want.el.isConnected) return;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    const card = root.querySelector<HTMLElement>(`[data-card-id="${want.id}"]`);
+    const target = card ?? (want.fallback?.isConnected ? want.fallback : null);
+    target?.focus({ preventScroll: true });
+  });
 }

@@ -11,6 +11,8 @@ import { cn } from '@/lib/utils';
 const itemClass = [
   'relative flex h-8 w-full cursor-pointer items-center gap-2 rounded-sm px-2 text-left text-md text-foreground outline-none select-none',
   'not-data-[disabled]:hover:bg-accent focus-visible:bg-accent data-[state=open]:bg-accent',
+  // 用鍵盤移到的項目除了底色，再加一圈焦點外框（底色跟面板只差一點點）
+  'focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring',
   'data-[disabled]:cursor-not-allowed data-[disabled]:text-faint',
   'data-[variant=destructive]:text-destructive-text',
   "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",

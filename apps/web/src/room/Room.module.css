@@ -280,7 +280,9 @@
   height: 100%;
   border-radius: inherit;
   background: var(--text-muted);
-  transition: width var(--duration) var(--ease-out);
+  /* 用 scaleX 表示進度，不動 width，不會每一步都重新排版 */
+  transform-origin: left center;
+  transition: transform var(--duration) var(--ease-out);
 }
 
 .facts {

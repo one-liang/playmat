@@ -100,13 +100,15 @@
   cursor: pointer;
 }
 
+/* 選中的一邊除了變亮，底部再加一條強調色的線，不只靠顏色分辨 */
 .paneButton[aria-pressed='true'] {
   background: var(--raised-hover);
+  box-shadow: inset 0 -2px 0 var(--accent);
   color: var(--text);
 }
 
 .paneCount {
-  color: var(--text-faint);
+  color: var(--text-muted);
   font-size: var(--text-xs);
 }
 
@@ -166,7 +168,7 @@
 }
 
 .tagCount {
-  color: var(--text-faint);
+  color: var(--text-muted);
   font-size: var(--text-xs);
 }
 
@@ -181,7 +183,9 @@
 }
 
 .accentLink {
-  color: var(--accent);
+  /* 連結跟其他頁一樣用主要文字色加粗、加底線，不用琥珀黃 */
+  color: var(--text);
+  font-weight: var(--weight-strong);
   text-underline-offset: 3px;
 }
 
@@ -318,7 +322,7 @@
 }
 
 .panelCount {
-  color: var(--text-faint);
+  color: var(--text-muted);
   font-weight: var(--weight-regular);
 }
 
@@ -353,7 +357,7 @@
 }
 
 .hint {
-  color: var(--text-faint);
+  color: var(--text-muted);
   font-size: var(--text-xs);
 }
 

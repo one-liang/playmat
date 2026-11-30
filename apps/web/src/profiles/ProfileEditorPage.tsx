@@ -60,20 +60,29 @@ export function ProfileEditorPage({ profileId }: { profileId: string }) {
   return (
     <>
       <TopBar current="profiles" />
-      {status === 'loading' && <p className={styles.status}>{zhTW.collection.loading}</p>}
-      {status === 'error' && (
-        <p className={styles.status} role="alert">
-          {zhTW.collection.loadFailed}
-        </p>
-      )}
-      {status === 'ready' && !profile && (
-        <div className={styles.status}>
-          <p>{s.notFound}</p>
-          <a className={styles.backLink} href="#/profiles">
-            <ArrowLeft size={16} aria-hidden />
-            {s.allProfiles}
-          </a>
-        </div>
+      {!profile && (
+        // 讀取中、讀不到、找不到時也放在 main 裡，換頁時焦點才有地方去
+        <main>
+          {status === 'loading' && (
+            <p className={styles.status} role="status">
+              {zhTW.collection.loading}
+            </p>
+          )}
+          {status === 'error' && (
+            <p className={styles.status} role="alert">
+              {zhTW.collection.loadFailed}
+            </p>
+          )}
+          {status === 'ready' && !profile && (
+            <div className={styles.status}>
+              <p>{s.notFound}</p>
+              <a className={styles.backLink} href="#/profiles">
+                <ArrowLeft size={16} aria-hidden />
+                {s.allProfiles}
+              </a>
+            </div>
+          )}
+        </main>
       )}
       {profile && <ProfileEditor key={profile.id} record={profile} />}
     </>

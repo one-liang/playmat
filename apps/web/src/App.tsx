@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { ErrorBoundary } from './app/ErrorBoundary';
+import { pageTitle } from './app/page-title';
 import { CollectionPage } from './collection/CollectionPage';
 import { CollectionProvider, type CollectionProviderProps } from './collection/CollectionProvider';
 import { DeckEditorPage } from './decks/DeckEditorPage';
@@ -21,6 +23,27 @@ function useHash() {
     return () => window.removeEventListener('hashchange', onChange);
   }, []);
   return hash;
+}
+
+/**
+ * 換頁時把焦點移到新頁面的標題：每頁的導覽列都會重新產生，
+ * 不移的話鍵盤使用者按下導覽連結後焦點會掉回頁首。第一次載入不動。
+ */
+function useRouteFocus(hash: string) {
+  const first = useRef(true);
+  useEffect(() => {
+    document.title = pageTitle(hash);
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const target =
+      document.querySelector<HTMLElement>('main h1') ?? document.querySelector<HTMLElement>('main');
+    if (!target) return;
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [hash]);
 }
 
 function Route({ hash }: { hash: string }) {
@@ -57,12 +80,15 @@ export interface AppProps {
 
 export function App({ collection }: AppProps) {
   const hash = useHash();
+  useRouteFocus(hash);
   return (
-    <ToastProvider>
-      <CollectionProvider {...collection}>
-        <Route hash={hash} />
-      </CollectionProvider>
-      <UpdateBanner />
-    </ToastProvider>
+    <ErrorBoundary>
+      <ToastProvider>
+        <CollectionProvider {...collection}>
+          <Route hash={hash} />
+        </CollectionProvider>
+        <UpdateBanner />
+      </ToastProvider>
+    </ErrorBoundary>
   );
 }

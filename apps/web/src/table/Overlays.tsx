@@ -127,7 +127,11 @@ export function CardPreview({ target, anchor }: { target: CardTarget; anchor: DO
           )}
         </>
       )}
-      {ctx.hints && <p className={styles.previewTip}>{visible ? s.hoverHint : s.hiddenHint}</p>}
+      {ctx.hints && (
+        <p className={styles.previewTip}>
+          {visible ? (keyboardFocus() ? s.hoverHintKeys : s.hoverHint) : s.hiddenHint}
+        </p>
+      )}
     </div>,
     document.body,
   );
@@ -202,4 +206,14 @@ export function DragGhost({
     </div>,
     document.body,
   );
+}
+
+/** 現在是不是用鍵盤把焦點移到牌上（這時提示改說鍵盤怎麼操作）。 */
+function keyboardFocus(): boolean {
+  const active = document.activeElement;
+  try {
+    return Boolean(active?.closest('[data-card-id]') && active.matches(':focus-visible'));
+  } catch {
+    return false;
+  }
 }
