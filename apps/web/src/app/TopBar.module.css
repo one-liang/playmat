@@ -19,8 +19,53 @@
   text-decoration: none;
 }
 
-nav {
+.nav {
   min-width: 0;
+}
+
+/* 手機直放才出現：寫著目前頁面，按了展開全部連結 */
+.toggle {
+  display: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: 2.75rem;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.toggle:hover,
+.toggle[aria-expanded='true'] {
+  background: var(--raised);
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.chevron {
+  color: var(--text-muted);
+  transition: rotate var(--duration-fast) var(--ease-out);
+}
+
+.toggle[aria-expanded='true'] .chevron {
+  rotate: 180deg;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* 窄畫面放不下時橫向捲動，不讓連結文字斷行 */
@@ -81,13 +126,51 @@ nav {
   outline-offset: -4px;
 }
 
+/* 手機直放：連結收進按鈕，展開時排成一欄，貼在導覽列下面 */
 @media (max-width: 40rem) {
   .bar {
-    padding: 0 var(--space-4);
-    gap: var(--space-3);
+    padding: 0 var(--space-2) 0 var(--space-4);
+    gap: var(--space-2);
+  }
+
+  .toggle {
+    display: inline-flex;
+  }
+
+  .links {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    display: none;
+    flex-direction: column;
+    gap: 0;
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--line-strong);
+    background: var(--panel);
+    box-shadow: var(--shadow-float);
+  }
+
+  .open {
+    display: flex;
   }
 
   .link {
-    padding: 0 var(--space-2);
+    display: flex;
+    height: 2.75rem;
+    padding: 0 var(--space-5);
+  }
+
+  /* 目前的頁面：底線改成左邊一小段，跟寬畫面的底線同一個意思 */
+  .link[aria-current='page']::after {
+    inset: var(--space-3) auto var(--space-3) var(--space-2);
+    width: 2px;
+    height: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
   }
 }

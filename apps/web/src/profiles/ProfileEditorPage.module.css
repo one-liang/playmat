@@ -40,7 +40,8 @@
 
 .heading {
   display: flex;
-  flex: 1;
+  /* 照內容寬度排，放不下時整塊換到下一行，不會被擠成一個字寬 */
+  flex: 1 1 auto;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-3);

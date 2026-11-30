@@ -45,6 +45,13 @@
   font-size: var(--text-md);
 }
 
+/* iOS 聚焦時不放大整頁，見 ui/TextField.module.css */
+@media (pointer: coarse) {
+  .input {
+    font-size: 16px;
+  }
+}
+
 .input::placeholder {
   color: var(--text-faint);
 }
