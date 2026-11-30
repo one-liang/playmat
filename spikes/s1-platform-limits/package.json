@@ -1,0 +1,19 @@
+{
+  "name": "@playmat/spike-s1",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "typecheck": "wrangler types && tsc --noEmit",
+    "measure": "node scripts/measure.mjs",
+    "summarize": "node scripts/summarize.mjs"
+  },
+  "dependencies": {
+    "@playmat/table-core": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3",
+    "wrangler": "^4.168.0"
+  }
+}

@@ -1,0 +1,61 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.label {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+
+.box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-height);
+  padding: 3px var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  cursor: text;
+}
+
+.box:hover {
+  border-color: var(--line-strong);
+}
+
+.box:focus-within {
+  border-color: var(--text-muted);
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.input {
+  flex: 1;
+  min-width: 6rem;
+  height: 1.75rem;
+  padding: 0 var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-md);
+}
+
+/* iOS 聚焦時不放大整頁，見 components/ui/input.tsx */
+@media (pointer: coarse) {
+  .input {
+    font-size: 16px;
+  }
+}
+
+.input::placeholder {
+  color: var(--text-faint);
+}
+
+.input:focus-visible {
+  outline: none;
+}

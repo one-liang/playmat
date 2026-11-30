@@ -1,0 +1,16 @@
+# Impeccable 的決策圖卡與審查截圖，屬於設計過程的暫存檔
+**/.impeccable/decision/
+**/.impeccable/review/
+**/.impeccable/config.local.json
+
+# 相依套件與建置產物
+node_modules/
+dist/
+coverage/
+.wrangler/
+**/worker-configuration.d.ts
+playwright-report/
+test-results/
+*.tsbuildinfo
+.env
+.dev.vars

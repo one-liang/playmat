@@ -1,0 +1,55 @@
+.menuLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* 備份提醒 */
+.reminder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  /* 提醒靠前面的圖示和亮色標題吸引注意，不用單邊的粗色條 */
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+
+.reminderIcon {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 2px;
+  /* 圖示不用琥珀黃（琥珀黃只給目前回合、選取、主要按鈕） */
+  color: var(--text);
+}
+
+.reminderText {
+  flex: 1 1 24rem;
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.reminderTitle {
+  margin-bottom: var(--space-1);
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+}
+
+.reminderActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

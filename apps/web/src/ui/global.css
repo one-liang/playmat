@@ -1,0 +1,170 @@
+/*
+ * Tailwind CSS 給 shadcn 元件用（src/components/ui/）。各頁面的 CSS Modules 不在任何 layer 裡，
+ * 會蓋過 Tailwind 的 base 和 utilities，所以頁面自己的樣式照舊優先。
+ */
+@import 'tailwindcss' source('../');
+@import 'tw-animate-css';
+@import './tokens.css';
+
+/*
+ * shadcn 元件用的顏色名稱，全部對到 tokens.css 的設計 token，外觀照 DESIGN.md。
+ * 注意 shadcn 的 accent 是滑過時的淺底色，不是我們的琥珀強調色；琥珀色在這裡叫 primary。
+ */
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-card: var(--panel);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--panel);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--accent);
+  --color-primary-hover: var(--accent-hover);
+  --color-primary-active: var(--accent-active);
+  --color-primary-foreground: var(--on-accent);
+  --color-primary-soft: var(--accent-soft);
+  --color-secondary: var(--raised);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--raised);
+  --color-muted-foreground: var(--text-muted);
+  --color-faint: var(--text-faint);
+  --color-accent: var(--raised-hover);
+  --color-accent-foreground: var(--text);
+  --color-destructive: var(--danger);
+  --color-destructive-text: var(--danger-text);
+  --color-destructive-soft: var(--danger-soft);
+  --color-ok: var(--ok);
+  --color-border: var(--line);
+  --color-border-strong: var(--line-strong);
+  --color-input: var(--line);
+  --color-ring: var(--focus);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-raised-hover: var(--raised-hover);
+
+  /* 字級用 tokens.css 的階梯，text-* 只設字級、不順便改行高 */
+  --text-*: initial;
+  --text-xs: var(--text-xs);
+  --text-sm: var(--text-sm);
+  --text-md: var(--text-md);
+  --text-lg: var(--text-lg);
+  --text-xl: var(--text-xl);
+  --text-2xl: var(--text-2xl);
+  --text-3xl: var(--text-3xl);
+}
+
+@layer base {
+  /* 沒寫邊框顏色的地方用介面的分隔線色，跟 shadcn 一樣 */
+  *,
+  *::before,
+  *::after {
+    border-color: var(--line);
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: var(--text-md);
+    line-height: var(--leading);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    margin: 0;
+    line-height: var(--leading-tight);
+    font-weight: var(--weight-strong);
+    text-wrap: balance;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  /* Tailwind 的 preflight 把連結底線拿掉了，這裡還原成瀏覽器預設的樣子 */
+  a {
+    color: var(--text);
+    text-decoration-line: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  /* preflight 把 svg 改成區塊元素，夾在文字裡的圖示會自己換行；還原成行內 */
+  svg {
+    display: inline;
+    vertical-align: baseline;
+  }
+
+  ::selection {
+    background: rgb(242 179 61 / 0.35);
+    color: var(--text);
+  }
+
+  input,
+  textarea {
+    caret-color: var(--accent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  /* 程式移過去的焦點（例如頁面標題），只是讓下一次 Tab 從這裡接著走，不畫外框 */
+  h1[tabindex='-1']:focus,
+  h2[tabindex='-1']:focus,
+  main[tabindex='-1']:focus {
+    outline: none;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--line-strong);
+    border: 3px solid transparent;
+    border-radius: var(--radius-pill);
+    background-clip: padding-box;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+}

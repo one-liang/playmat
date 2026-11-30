@@ -1,0 +1,482 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  max-width: 100rem;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-6) var(--space-8);
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-6);
+  color: var(--text-muted);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+  margin-bottom: var(--space-5);
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.backLink:hover {
+  color: var(--text);
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.title {
+  overflow: hidden;
+  font-size: var(--text-2xl);
+  line-height: var(--leading-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.total {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.ok {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.bad {
+  color: var(--danger-text);
+  font-size: var(--text-sm);
+}
+
+/* 只有窄螢幕才需要切換畫面 */
+.paneSwitch {
+  display: none;
+  gap: var(--space-1);
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+}
+
+.paneButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+
+/* 選中的一邊除了變亮，底部再加一條強調色的線，不只靠顏色分辨 */
+.paneButton[aria-pressed='true'] {
+  background: var(--raised-hover);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  color: var(--text);
+}
+
+.paneCount {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+/* 左邊：收藏 */
+.browser {
+  min-width: 0;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.search {
+  flex: 0 1 18rem;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.tagFilter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.tagFilter:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.tagFilter[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.tagCount {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.noResults,
+.emptyBrowser {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-8) 0;
+  color: var(--text-muted);
+}
+
+.accentLink {
+  /* 連結跟其他頁一樣用主要文字色加粗、加底線，不用琥珀黃 */
+  color: var(--text);
+  font-weight: var(--weight-strong);
+  text-underline-offset: 3px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: var(--space-4) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 13rem;
+}
+
+.tileAdd {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: copy;
+}
+
+.tileImage {
+  outline: 1px solid transparent;
+  outline-offset: 2px;
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    outline-color var(--duration-fast) var(--ease-out);
+}
+
+.tileAdd:hover .tileImage {
+  outline-color: var(--line-strong);
+  transform: translateY(-2px);
+}
+
+.tileAdd:active .tileImage {
+  transform: translateY(0);
+}
+
+.tileAdd:focus-visible {
+  outline: none;
+}
+
+.tileAdd:focus-visible .tileImage {
+  outline: 2px solid var(--focus);
+}
+
+/* 牌組裡的張數：深色圓角標籤，不用強調色 */
+.countBadge {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: rgb(27 28 31 / 0.92);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  line-height: calc(1.75rem - 2px);
+  text-align: center;
+}
+
+.tileMeta {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 1.75rem;
+}
+
+.tileName {
+  flex: 1;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iconButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.iconButton:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+/* 右邊：牌組內容，捲動時固定在畫面上 */
+.panel {
+  position: sticky;
+  top: calc(3rem + var(--space-4));
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 3rem - var(--space-8));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.panelSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.panelTitle {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+
+.panelCount {
+  color: var(--text-muted);
+  font-weight: var(--weight-regular);
+}
+
+.fieldLabel {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+
+.backField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.backRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.backThumb {
+  flex: none;
+  width: 3.5rem;
+}
+
+.backActions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.contents {
+  flex: 1;
+  min-height: 8rem;
+  overflow: auto;
+  border-bottom: 0;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0 calc(var(--space-2) * -1);
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 3px var(--space-2);
+  border-radius: var(--radius-control);
+}
+
+.row:hover {
+  background: var(--raised);
+}
+
+.rowThumb {
+  flex: none;
+  width: 1.75rem;
+  border-radius: 3px;
+}
+
+.rowName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+}
+
+.rowCount {
+  min-width: 1.75rem;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  text-align: center;
+}
+
+.panelFooter {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.deleteButton {
+  color: var(--danger-text);
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.confirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+@media (max-width: 60rem) {
+  .page {
+    padding: var(--space-4) var(--space-4) var(--space-8);
+  }
+
+  .paneSwitch {
+    display: flex;
+  }
+
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .layout[data-pane='cards'] .panel,
+  .layout[data-pane='deck'] .browser {
+    display: none;
+  }
+
+  .panel {
+    position: static;
+    max-height: none;
+  }
+
+  .search {
+    flex: 1 1 100%;
+  }
+
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  }
+}
+
+/* 觸控裝置上加大按鈕，卡片也放寬，按鈕變大後卡名才放得下。放在最後，才不會被窄螢幕的設定蓋掉。 */
+@media (pointer: coarse) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  }
+
+  .iconButton {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}

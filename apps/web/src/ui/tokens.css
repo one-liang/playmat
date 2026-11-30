@@ -1,0 +1,112 @@
+/*
+ * 設計 token：配色、字級、間距、圓角、陰影、動態。
+ * 依據 docs/design-brief.md；色碼依對比度微調過的地方都有註明。
+ */
+
+@font-face {
+  font-family: 'Noto Sans TC Subset';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/noto-sans-tc-400.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Noto Sans TC Subset';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../fonts/noto-sans-tc-600.woff2') format('woff2');
+}
+
+:root {
+  color-scheme: dark;
+
+  /* 底色由深到淺：介面底、面板、浮起元素；牌墊是獨立的一層 */
+  --bg: #1b1c1f;
+  --panel: #24262a;
+  --raised: #2d3035;
+  --raised-hover: #363a40;
+  --mat: #2a2f35;
+  --line: #3a3d43;
+  --line-strong: #4a4e55;
+
+  --text: #ecedef;
+  --text-muted: #a3a7ad;
+  --text-faint: #7d828a; /* 只用在停用狀態、裝飾圖示、輸入框的提示字和大字；在面板上對比只有 3.9:1，資訊性的小字用 muted */
+
+  /* 暖琥珀黃只用在目前回合、目前選取、主要按鈕 */
+  --accent: #f2b33d;
+  --accent-hover: #f6c45f;
+  --accent-active: #e0a22f;
+  --on-accent: #1b1c1f;
+  --accent-soft: rgb(242 179 61 / 0.16);
+
+  --ok: #4cc38a;
+  --danger: #e5534b;
+  /* 錯誤色當小字放在面板上對比只有 4.1:1，文字改用較亮的這個（5.6:1） */
+  --danger-text: #f27a73;
+  --danger-soft: rgb(229 83 75 / 0.14);
+
+  /* 卡片上的標記色點，彼此在深色底上都分得開；不跟強調色搶 */
+  --marker-violet: #a78bfa;
+  --marker-orange: #f0883e;
+  --marker-blue: #5aa9f5;
+  --marker-green: #4cc38a;
+  --marker-pink: #ec7fb8;
+  --marker-gray: #a3a7ad;
+
+  /* 焦點外框用中性的淺色，不佔用強調色 */
+  --focus: #ecedef;
+
+  --font-sans:
+    'Noto Sans TC Subset', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui,
+    sans-serif;
+
+  /* 固定的字級階梯（約 1.125 倍） */
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.125rem;
+  --text-2xl: 1.375rem;
+  --text-3xl: 1.75rem;
+  --leading-tight: 1.3;
+  --leading: 1.55;
+  --weight-regular: 400;
+  --weight-strong: 600;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+
+  --radius-panel: 8px;
+  --radius-card: 6px;
+  --radius-control: 6px;
+  --radius-pill: 999px;
+
+  /* 只有浮出的選單、對話框、提示有陰影 */
+  --shadow-float: 0 12px 32px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.35);
+
+  --duration-fast: 120ms;
+  --duration: 200ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --control-height-sm: 1.75rem;
+  --control-height: 2.25rem;
+
+  --z-menu: 100;
+  --z-toast: 200;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration: 0ms;
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "@playmat/worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "types": "wrangler types",
+    "typecheck": "wrangler types && tsc --noEmit && tsc --noEmit -p tsconfig.integration.json",
+    "test": "vitest run",
+    "build": "wrangler deploy --dry-run --outdir dist --env=",
+    "deploy:staging": "wrangler deploy --env staging",
+    "deploy:production": "wrangler deploy --env="
+  },
+  "dependencies": {
+    "@playmat/table-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@playmat/web": "workspace:*",
+    "@types/node": "^24.19.4",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.168.0"
+  }
+}

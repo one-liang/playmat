@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 630 880" width="630" height="880">
+  <!-- 內建的中性牌背：石板藍灰底、兩色菱格紋、內框，正中間一個菱形徽記。菱格夠粗，縮到牌堆大小也看得出紋路，不會變成一塊灰板。比牌桌和面板亮一階，不用強調色，不像任何現有卡牌遊戲。 -->
+  <defs>
+    <pattern id="harlequin" width="100" height="100" patternUnits="userSpaceOnUse" patternTransform="translate(315 440) rotate(45)">
+      <rect width="100" height="100" fill="#3d4550" />
+      <rect width="50" height="50" fill="#4b5460" />
+      <rect x="50" y="50" width="50" height="50" fill="#4b5460" />
+    </pattern>
+    <clipPath id="inner">
+      <rect x="30" y="30" width="570" height="820" rx="22" />
+    </clipPath>
+  </defs>
+  <rect width="630" height="880" rx="34" fill="#333a44" />
+  <rect x="30" y="30" width="570" height="820" fill="url(#harlequin)" clip-path="url(#inner)" />
+  <rect x="30" y="30" width="570" height="820" rx="22" fill="none" stroke="#7a8492" stroke-width="6" />
+  <rect x="52" y="52" width="526" height="776" rx="12" fill="none" stroke="#5c6673" stroke-width="3" />
+  <path d="M315 262 L431 440 L315 618 L199 440 Z" fill="#333a44" stroke="#8b95a3" stroke-width="8" stroke-linejoin="round" />
+  <path d="M315 338 L381 440 L315 542 L249 440 Z" fill="#66707e" />
+</svg>

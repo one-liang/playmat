@@ -1,0 +1,11 @@
+# 文件是手寫的繁體中文，不交給 Prettier 重排
+*.md
+.claude/
+.impeccable/
+pnpm-lock.yaml
+dist/
+coverage/
+.wrangler/
+playwright-report/
+test-results/
+**/worker-configuration.d.ts

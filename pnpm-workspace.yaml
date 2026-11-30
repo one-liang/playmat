@@ -1,0 +1,12 @@
+packages:
+  - apps/*
+  - packages/*
+  - spikes/*
+allowBuilds:
+  esbuild: true
+  workerd: true
+minimumReleaseAgeExclude:
+  - lucide-react@1.83.0
+# 所有套件用同一版 Node 型別，避免 vitest 被裝成兩份、測試的型別擴充對不上
+overrides:
+  '@types/node': ^24.19.4
